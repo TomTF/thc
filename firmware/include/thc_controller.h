@@ -29,7 +29,7 @@ void loop200Hz();                 // call every 5 ms
 
 ThcState state();
 HoldReason holdReason();
-const char* stateName();          // incl. hold reason, e.g. "HOLD EN"
+const char* stateName();          // incl. hold reason, e.g. "HOLD EN"; in the device language
 float offsetMm();                 // current THC offset [mm]
 float xySpeed();                  // measured XY speed [mm/s] (0 without tap)
 bool  enableInput();              // debounced enable input

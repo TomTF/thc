@@ -193,7 +193,7 @@ DigiKey only ships free from €75. Alternative for ISO1540DR (C179739) and LP29
 | Part | Qty | Search term | Note |
 |---|---|---|---|
 | ADS1115 module | 1 | `HW-198` / `DEBO ADC 16BIT` (Joy-IT) | **10 pins in a single row:** VDD GND SCL SDA ADDR ALRT A0 A1 A2 A3. The current Adafruit 1085 (2 × 6 pins) does **not** fit. |
-| OLED SSD1306 0.96″ I2C | 1 | `SSD1306 OLED 0,96` | 4-pin I2C variant, 0x3C |
+| OLED 2.42″ SSD1309 I2C | 1 | see "Display" at the top | Replaces the 0.96″ SSD1306 planned earlier; 4-pin I2C, address probably 0x3C |
 | Rotary encoder EC11 with button + knob | 1 | `STEC11B03` / `KY-040` | KY-040 on **3.3 V** only |
 | Shielded cable 2×0.5 mm² | 2–5 m | `LIYCY 2x0,5` | Shield to PE at the plasma end only |
 | Metal enclosure | 1 | `Hammond Alu` | **inside ≥ 155 × 105 mm**, height ≥ 50 mm |

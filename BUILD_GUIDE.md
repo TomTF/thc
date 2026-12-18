@@ -101,7 +101,7 @@ X7.2 CPC 5 (−) ──────────────┴──────
                                      ESP32 GPIO18/19 (separate I2C bus!)
 ```
 
-- **R24/R25 = 100 kΩ (1 %)** form a 2:1 pre-divider → total ratio **100:1** (firmware parameter `V-Skal = 100`). 80–200 V arc voltage thus appear as 0.8–2.0 V at the ADC. On overvoltage, R24 limits the current into the ADC input to ~0.1 mA — the internal protection diodes of the ADS1115 are enough for that; external clamp diodes would distort the measurement with their leakage current.
+- **R24/R25 = 100 kΩ (1 %)** form a 2:1 pre-divider → total ratio **100:1** (menu item "V scale" = 100, German "V-Skalierung"). 80–200 V arc voltage thus appear as 0.8–2.0 V at the ADC. On overvoltage, R24 limits the current into the ADC input to ~0.1 mA — the internal protection diodes of the ADS1115 are enough for that; external clamp diodes would distort the measurement with their leakage current.
 - **LP2950 on the measurement side:** at this low load, the unregulated DC/DC converter delivers well above 5 V. The regulator keeps the ADS1115 and the isolator safely at 3.3 V.
 - **TMA 0505S:** there is 3.6 mm creepage distance between input and output pins (pins 3 and 5 are missing from the package).
 - **Separate I2C bus (Wire1, GPIO18/19):** the OLED is on the other bus. That way a disturbed measurement bus does not take down the display, and OLED accesses do not block the control loop. The firmware checks the ADC configuration every second and restarts it if needed.
@@ -193,15 +193,17 @@ PlatformIO project (Arduino framework). Structure and operation: see `firmware/R
 
 - **40 kHz step generator** in a timer ISR (pure integer math, Q28 fixed point) with acceleration ramp, max. 20,000 steps/s
 - **PCNT hardware counters** for Z (direction-aware) and X/Y (corner lock). The limit reset is corrected, and every changeover is checked for plausibility
-- **State machine:** AUS (off) → WARTE ARC (wait for arc) → PIERCE → AKTIV (active) ⇄ HOLD → RÜCKZUG (retract) → AUS
+- **State machine:** OFF → WAIT ARC → PIERCE → ACTIVE ⇄ HOLD → RETRACT → OFF (German on the OLED: AUS, WARTE ARC, PIERCE, AKTIV, HOLD, RUECKZUG)
 - **`M63` during the cut = HOLD** (freeze height). The offset is only removed after arc off, and **never by actively moving down**
 - **P controller** with deadband; travel upwards max. 8 mm, **downwards max. 3 mm** (adjustable)
 - **Anti-dive** via dV/dt **and corner lock** via the measured XY speed
 - **Safety:** task watchdog (restart → pulldown switches to FluidNC), mux read-back with latched error, ADC configuration check
-- All parameters adjustable in the OLED menu (only when the THC is off), stored in flash (NVS, with plausibility limits). Status log over USB serial (115200)
-- **PC simulation test** (`firmware/test_host/`): compiles the real state machine and step generator against mocked hardware and checks 90 points (position accuracy, retract, counter overflow, signal timing …)
+- All parameters adjustable in the OLED menu (only when the THC is off), stored in flash (NVS, with plausibility limits). Status log and console commands over USB serial (115200)
+- **Wi-Fi (optional):** WebSocket for Kerf (status 10× per second, process values settable while the THC is off). Credentials via the serial console (`wifi <name> <password>`)
+- **Texts in English or German:** menu item "Sprache/Language", serial `lang de|en`; a new device starts in English (build flag `THC_DEFAULT_LANG`)
+- **PC tests** (`firmware/test_host/`): compile the real state machine and step generator against mocked hardware (position accuracy, retract, counter overflow, signal timing …), plus the WebSocket protocol, the texts and the console commands
 
-The firmware compiles without errors (PlatformIO, espressif32 6.7.0). The control loop runs on core 1, Wi-Fi and WebSocket (`net.cpp`, `remote.cpp`) on core 0, so the network does not disturb the control.
+The firmware is built with PlatformIO (espressif32 6.7.0). The control loop runs on core 1, Wi-Fi and WebSocket (`net.cpp`, `remote.cpp`) on core 0, so the network does not disturb the control.
 
 ---
 
@@ -229,11 +231,11 @@ The file `fluidnc_plasma_snippet.yaml` contains the configuration excerpt (plasm
 ## 7. Commissioning
 
 1. **Check the electrics (without plasma):** power supply, I2C devices found (serial log), mux default = pass-through (Z can be jogged from FluidNC, also with the ESP32 unpowered).
-2. **Calibration:** bench power supply (e.g. 3.00 V) on the divider input of the THC (instead of CPC 5/6) → the display must show 3.00 V × 100 = 300 V…, or with a realistic 1.3 V → 130 V; otherwise adjust `V-Skal` (voltage scale) / `V-Offset` in the menu. Alternatively, calibrate during a real cut against a multimeter on the divider output.
+2. **Calibration:** bench power supply (e.g. 3.00 V) on the divider input of the THC (instead of CPC 5/6) → the display must show 3.00 V × 100 = 300 V…, or with a realistic 1.3 V → 130 V; otherwise adjust "V scale" (V-Skalierung) / "V offset" (V-Offset) in the menu. Alternatively, calibrate during a real cut against a multimeter on the divider output.
 3. **Direction test (without plasma):** set enable by hand, bridge the arc OK loop, apply a voltage above target to the ADC input → Z must move **down**. If it moves up: invert `DIR_UP_LEVEL` in `thc_config.h`.
-4. **Reset test (without plasma):** bring the THC into `AKTIV` (active) with enable + bridged arc OK loop, then reset the ESP32 with the EN button → Z must immediately be joggable from FluidNC again.
+4. **Reset test (without plasma):** bring the THC into `ACTIVE` (AKTIV) with enable + bridged arc OK loop, then reset the ESP32 with the EN button → Z must immediately be joggable from FluidNC again.
 5. **Dry run:** cutting program without torch; check mux changeover, retract and position accuracy (Z position in FluidNC identical before/after).
-6. **First cut:** start conservatively — gain 0.2, deadband 3 V, MaxOffset 5 mm — then raise the gain until the kerf stays even without Z "pumping".
+6. **First cut:** start conservatively — Gain 0.2, Deadband 3 V, Max. up 5 mm — then raise the gain until the kerf stays even without Z "pumping".
 
 ---
 

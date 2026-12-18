@@ -1,4 +1,5 @@
 <html lang="en">
+<meta charset="utf-8">
 <title>Understanding the THC board</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -372,7 +373,7 @@ footer{margin-top:56px; padding-top:18px; border-top:1px solid var(--line); font
     <svg viewBox="0 0 200 64" aria-hidden="true"><path class="sym" d="M10 32 H82 M118 32 H190 M118 14 V50"/><path class="fillsym" d="M82 14 L118 32 L82 50 Z"/><path class="sym lite" d="M126 12 L142 0 M134 20 L150 8"/></svg>
     <h3>LED</h3>
     <p>A diode that lights up. Always needs a series resistor, otherwise it burns out. Long leg = anode (+).</p>
-    <div class="where">Here: <span class="mono">D3</span> green = power present, <span class="mono">D11</span> yellow = torch start active.</div>
+    <div class="where">Here: <span class="mono">D3</span> green = power present, <span class="mono">D11</span> red = torch start active.</div>
   </div>
   <div class="card">
     <svg viewBox="0 0 200 64" aria-hidden="true"><rect class="sym" x="40" y="8" width="120" height="48" rx="4"/><path class="fillsym" d="M62 22 L80 32 L62 42 Z"/><path class="sym" d="M80 22 V42"/><path class="sym lite" d="M88 26 L104 26 M88 38 L104 38"/><path class="sym" d="M124 20 V44 M124 30 L140 22 M124 34 L140 42"/></svg>
@@ -384,7 +385,7 @@ footer{margin-top:56px; padding-top:18px; border-top:1px solid var(--line); font
     <svg viewBox="0 0 200 64" aria-hidden="true"><rect class="sym" x="40" y="8" width="120" height="48" rx="4"/><path class="fillsym" d="M62 22 L80 32 L62 42 Z"/><path class="sym" d="M80 22 V42"/><path class="sym lite" d="M88 26 L104 26 M88 38 L104 38"/><path class="sym hot" d="M120 22 H140 M120 42 H140 M130 22 V28 M130 36 V42"/></svg>
     <h3>Solid-state relay (PhotoMOS)</h3>
     <p>Like an optocoupler, but the output is a full, potential-free switch (two MOSFETs). Switches with no moving parts, no contact wear and no minimum current — ideal for the start circuit of the plasma cutter.</p>
-    <div class="where">Here: <span class="mono">U7</span> (TLP222A / AQY282EH).</div>
+    <div class="where">Here: <span class="mono">U7</span> (TLP222A / AQY212EH).</div>
   </div>
   <div class="card">
     <svg viewBox="0 0 200 64" aria-hidden="true"><rect class="sym" x="64" y="6" width="72" height="52" rx="3"/><path class="sym" d="M64 16 H44 M64 26 H44 M64 38 H44 M64 48 H44 M136 16 H156 M136 26 H156 M136 38 H156 M136 48 H156"/><path class="sym" d="M92 6 A8 8 0 0 0 108 6"/></svg>
@@ -465,7 +466,7 @@ footer{margin-top:56px; padding-top:18px; border-top:1px solid var(--line); font
     <ol>
       <li><span class="num">1</span><span class="t">G-code <b>M3</b>: the Corgi switches its torch output on X3.3</span><span class="val">5 V</span></li>
       <li><span class="num">2</span><span class="t"><b>R20 + C6</b> charge up — a short glitch when the Corgi powers up is not enough for that</span><span class="val">≈ 10 ms</span></li>
-      <li><span class="num">3</span><span class="t">Current flows through the <b>yellow LED D11</b> and the LED inside the <b>PhotoMOS U7</b></span><span class="val">≈ 8 mA</span></li>
+      <li><span class="num">3</span><span class="t">Current flows through the <b>red LED D11</b> and the LED inside the <b>PhotoMOS U7</b></span><span class="val">≈ 8 mA</span></li>
       <li><span class="num">4</span><span class="t">The PhotoMOS closes its <b>potential-free output</b> between X5.1 and X5.2</span><span class="val">≈ 2 Ω</span></li>
       <li><span class="num">5</span><span class="t">The start circuit of the Powermax (CPC 3/4, via the <b>E-stop NC contact</b>) is closed: the torch fires</span><span class="val">18 V</span></li>
     </ol>
@@ -493,7 +494,7 @@ footer{margin-top:56px; padding-top:18px; border-top:1px solid var(--line); font
   <div class="card"><h3>Level shifter</h3><div class="f">U = 5 V × 20 kΩ / (10 kΩ + 20 kΩ)</div><p>= 3.33 V — exactly the voltage the ESP32 tolerates.</p></div>
   <div class="card"><h3>Optocoupler LED</h3><div class="f">I = (5 V − 1.2 V) / 470 Ω</div><p>≈ 8 mA. The LED lights reliably, but uses only a fraction of its maximum (50 mA).</p></div>
   <div class="card"><h3>Arc OK loop</h3><div class="f">I = (5 V − 2 × 1.2 V) / 180 Ω</div><p>≈ 14 mA through both LEDs in series. With a short in the cable 28 mA at most.</p></div>
-  <div class="card"><h3>Measurement divider</h3><div class="f">130 V ÷ 50 ÷ 2 = 1.3 V</div><p>Overall ratio 100:1 — that is why the menu shows “V-Skal = 100” (voltage scale).</p></div>
+  <div class="card"><h3>Measurement divider</h3><div class="f">130 V ÷ 50 ÷ 2 = 1.3 V</div><p>Overall ratio 100:1 — that is why the menu item “V scale” (V-Skalierung) is set to 100.</p></div>
 </div>
 
 <div class="warn"><b>Safety:</b> The raw arc voltage is lethal. Work only on the divided output of the plasma cutter, and only with the mains plug pulled. The measurement island never gets a connection to the rest of the ground.</div>

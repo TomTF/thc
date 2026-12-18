@@ -15,6 +15,7 @@
 #include <WiFi.h>
 #include "arc_sensor.h"
 #include "remote.h"
+#include "texts.h"
 #include "thc_controller.h"
 #include "thc_settings.h"
 #include "ui.h"
@@ -42,6 +43,7 @@ char sSsid[33] = {0};
 char sPass[65] = {0};
 volatile bool sOnline = false;
 
+// Protocol codes, the same in every language (Kerf maps them to its own texts).
 const char* holdName(HoldReason r) {
   switch (r) {
     case HoldReason::ENABLE_OFF: return "EN";
@@ -59,7 +61,7 @@ void onEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   r.client = num;
   if (length >= sizeof r.text) {
     Reply e{num, {0}};
-    Remote::formatSettings(e.text, sizeof e.text, -1, gSettings, "Nachricht zu lang");
+    Remote::formatSettings(e.text, sizeof e.text, -1, gSettings, tx(Txt::E_TOO_LONG));
     sWs.sendTXT(num, e.text);
     return;
   }
@@ -68,7 +70,7 @@ void onEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   // Queue full: a request is still pending; the client has to wait.
   if (xQueueSend(sRequests, &r, 0) != pdTRUE) {
     Reply e{num, {0}};
-    Remote::formatSettings(e.text, sizeof e.text, -1, gSettings, "THC beschäftigt, bitte gleich nochmal");
+    Remote::formatSettings(e.text, sizeof e.text, -1, gSettings, tx(Txt::E_BUSY));
     sWs.sendTXT(num, e.text);
   }
 }
@@ -107,7 +109,7 @@ void netTask(void*) {
   for (;;) {
     bool online = WiFi.status() == WL_CONNECTED;
     if (online && !sOnline) {
-      Serial.printf("WLAN verbunden: %s (%s), ws://%s.local:%u/\n", WiFi.localIP().toString().c_str(), sSsid, HOSTNAME, WS_PORT);
+      Serial.printf(tx(Txt::WIFI_CONNECTED), WiFi.localIP().toString().c_str(), sSsid, HOSTNAME, WS_PORT);
       if (!mdns && MDNS.begin(HOSTNAME)) {
         MDNS.addService("ws", "tcp", WS_PORT);
         mdns = true;
@@ -138,7 +140,7 @@ void loadCredentials() {
 void begin() {
   loadCredentials();
   if (!sSsid[0]) {
-    Serial.println(F("WLAN aus (keine Zugangsdaten). Einrichten: wifi <Name> <Passwort>"));
+    Serial.println(tx(Txt::WIFI_NO_CREDS));
     return;
   }
   sRequests = xQueueCreate(1, sizeof(Request));
@@ -157,57 +159,36 @@ void service() {
   long id = -1;
   const char* err = nullptr;
   if (!Remote::parse(req.text, m)) {
-    err = "Nachricht nicht lesbar";
+    err = tx(Txt::E_UNREADABLE);
   } else {
     const Remote::Field* cmd = m.get("cmd");
     const Remote::Field* idf = m.get("id");
     if (idf && idf->isNumber) id = (long)idf->num;
     if (!cmd || cmd->isNumber) {
-      err = "cmd fehlt";
+      err = tx(Txt::E_NO_CMD);
     } else if (!strcmp(cmd->str, "get")) {
       // read only
     } else if (!strcmp(cmd->str, "set")) {
-      if (ThcController::state() != ThcState::PASSTHROUGH) err = "THC ist nicht aus (nur ohne Schnitt einstellbar)";
-      else if (Ui::menuOpen()) err = "Menü am THC ist offen";
+      if (ThcController::state() != ThcState::PASSTHROUGH) err = tx(Txt::E_NOT_OFF);
+      else if (Ui::menuOpen()) err = tx(Txt::E_MENU_OPEN);
       else if (Remote::applySet(gSettings, m, err)) Ui::settingsChanged();
     } else {
-      err = "unbekannter Befehl";
+      err = tx(Txt::E_UNKNOWN_CMD);
     }
   }
   Remote::formatSettings(rep.text, sizeof rep.text, id, gSettings, err);
   xQueueSend(sReplies, &rep, pdMS_TO_TICKS(10));
 }
 
-void serialCommand(const char* line) {
-  if (strncmp(line, "wifi", 4) != 0) return;
-  const char* p = line + 4;
-  while (*p == ' ') p++;
-  if (!*p) {
-    Serial.printf("WLAN: %s, Name \"%s\"%s\n", sOnline ? "verbunden" : (sSsid[0] ? "nicht verbunden" : "aus"), sSsid,
-                  sOnline ? (String(", ") + WiFi.localIP().toString()).c_str() : "");
-    return;
-  }
-  char ssid[33] = {0}, pass[65] = {0};
-  if (!strcmp(p, "aus")) {
-    // empty credentials
-  } else {
-    size_t i = 0;
-    if (*p == '"') {
-      p++;
-      while (*p && *p != '"' && i < sizeof ssid - 1) ssid[i++] = *p++;
-      if (*p == '"') p++;
-    } else {
-      while (*p && *p != ' ' && i < sizeof ssid - 1) ssid[i++] = *p++;
-    }
-    while (*p == ' ') p++;
-    strncpy(pass, p, sizeof pass - 1);
-    if (!ssid[0]) {
-      Serial.println(F("Aufruf: wifi <Name> <Passwort>"));
-      return;
-    }
-  }
+void printStatus() {
+  Serial.printf(tx(Txt::WIFI_STATUS),
+                tx(sOnline ? Txt::WIFI_ST_ONLINE : (sSsid[0] ? Txt::WIFI_ST_OFFLINE : Txt::WIFI_ST_OFF)), sSsid,
+                sOnline ? (String(", ") + WiFi.localIP().toString()).c_str() : "");
+}
+
+void storeCredentials(const char* ssid, const char* pass) {
   if (ThcController::state() != ThcState::PASSTHROUGH) {
-    Serial.println(F("Nur bei THC aus (kein Schnitt)."));
+    Serial.println(tx(Txt::ONLY_WHEN_OFF));
     return;
   }
   Preferences pr;
@@ -215,7 +196,7 @@ void serialCommand(const char* line) {
   pr.putString("ssid", ssid);
   pr.putString("pass", pass);
   pr.end();
-  Serial.println(ssid[0] ? F("Gespeichert. Neustart …") : F("WLAN-Zugangsdaten gelöscht. Neustart …"));
+  Serial.println(tx(ssid[0] ? Txt::WIFI_SAVED : Txt::WIFI_CLEARED));
   delay(200);
   ESP.restart();  // the pulldown sets the mux to FluidNC on restart
 }

@@ -4,6 +4,7 @@
 #pragma once
 #include <Arduino.h>
 #include <Preferences.h>
+#include "texts.h"
 
 struct ThcSettings {
   float targetVolts   = 128.0f;  // target voltage [V] (from Hypertherm cut chart)
@@ -22,6 +23,7 @@ struct ThcSettings {
   float zRapid        = 40.0f;   // pass-through speed for FluidNC Z moves while mux=THC [mm/s]
   float stepsPerMmXY  = 0.0f;    // X/Y steps/mm for corner lock (0 = corner lock off)
   float cornerPct     = 80.0f;   // corner lock: freeze below x % of cut speed
+  uint8_t lang        = DEFAULT_LANG;  // device language (Lang: 0 = de, 1 = en)
 
   // never take values from flash unchecked (broken/old entries)
   static float clampf(float v, float lo, float hi, float def) {
@@ -45,6 +47,7 @@ struct ThcSettings {
     zRapid        = clampf(zRapid, 5, 100, 40);
     stepsPerMmXY  = clampf(stepsPerMmXY, 0, 6400, 0);
     cornerPct     = clampf(cornerPct, 0, 100, 80);
+    if (lang > 1) lang = DEFAULT_LANG;
   }
 
   void load() {
@@ -66,6 +69,7 @@ struct ThcSettings {
     stepsPerMmXY  = p.getFloat("spxy", stepsPerMmXY);
     cornerPct     = p.getFloat("cpct", cornerPct);
     maxDownMm     = p.getFloat("mdn",  maxDownMm);
+    lang          = p.getUChar("lang", lang);   // missing key: build default
     p.end();
     clampAll();
   }
@@ -89,6 +93,7 @@ struct ThcSettings {
     p.putFloat("spxy", stepsPerMmXY);
     p.putFloat("cpct", cornerPct);
     p.putFloat("mdn",  maxDownMm);
+    p.putUChar("lang", lang);
     p.end();
   }
 };

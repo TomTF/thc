@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "texts.h"
 
 namespace Remote {
 
@@ -91,8 +92,8 @@ bool setValue(ThcSettings& s, const char* key, float v, const char*& err) {
   const Range* r = nullptr;
   for (const Range& x : kRanges)
     if (strcmp(x.key, key) == 0) r = &x;
-  if (!r) { err = "unbekannte oder gesperrte Einstellung"; return false; }
-  if (!(v >= r->lo && v <= r->hi)) { err = "Wert außerhalb des zulässigen Bereichs"; return false; }
+  if (!r) { err = tx(Txt::E_UNKNOWN_KEY); return false; }
+  if (!(v >= r->lo && v <= r->hi)) { err = tx(Txt::E_RANGE); return false; }
   if      (!strcmp(key, "targetVolts"))   s.targetVolts = v;
   else if (!strcmp(key, "deadbandVolts")) s.deadbandVolts = v;
   else if (!strcmp(key, "gain"))          s.gain = v;
@@ -111,11 +112,18 @@ bool applySet(ThcSettings& s, const Message& m, const char*& err) {
   for (int i = 0; i < m.n; i++) {
     const Field& f = m.f[i];
     if (!strcmp(f.key, "cmd") || !strcmp(f.key, "id")) continue;
-    if (!f.isNumber) { err = "Wert ist keine Zahl"; return false; }
+    if (!strcmp(f.key, "lang")) {
+      Lang l;
+      if (f.isNumber || !Texts::parseLang(f.str, l)) { err = tx(Txt::E_BAD_LANG); return false; }
+      copy.lang = (uint8_t)l;
+      values++;
+      continue;
+    }
+    if (!f.isNumber) { err = tx(Txt::E_NOT_NUMBER); return false; }
     if (!setValue(copy, f.key, f.num, err)) return false;
     values++;
   }
-  if (!values) { err = "keine Werte"; return false; }
+  if (!values) { err = tx(Txt::E_NO_VALUES); return false; }
   copy.clampAll();
   s = copy;
   return true;
@@ -140,10 +148,10 @@ int formatSettings(char* buf, size_t n, long id, const ThcSettings& s, const cha
                   "{\"type\":\"settings\",\"id\":%ld,\"ok\":1,\"targetVolts\":%.1f,"
                   "\"deadbandVolts\":%.2f,\"gain\":%.2f,\"maxSpeed\":%.1f,\"pierceDelayMs\":%lu,"
                   "\"maxOffsetMm\":%.1f,\"maxDownMm\":%.1f,\"antiDiveDvDt\":%.0f,\"cornerPct\":%.0f,"
-                  "\"stepsPerMm\":%.1f,\"voltScale\":%.2f}",
+                  "\"stepsPerMm\":%.1f,\"voltScale\":%.2f,\"lang\":\"%s\"}",
                   id, s.targetVolts, s.deadbandVolts, s.gain, s.maxSpeed,
                   (unsigned long)s.pierceDelayMs, s.maxOffsetMm, s.maxDownMm, s.antiDiveDvDt,
-                  s.cornerPct, s.stepsPerMm, s.voltScale);
+                  s.cornerPct, s.stepsPerMm, s.voltScale, Texts::code((Lang)s.lang));
 }
 
 }  // namespace Remote

@@ -11,12 +11,18 @@
 //   Kerf -> THC:
 //     {"cmd":"get","id":7}
 //     {"cmd":"set","id":8,"targetVolts":128.5,"pierceDelayMs":500}
+//     {"cmd":"set","id":9,"lang":"en"}          device language, "de" or "en"
 //   THC -> Kerf, reply:
-//     {"type":"settings","id":8,"ok":1,"targetVolts":128.5,...}
-//     {"type":"settings","id":8,"ok":0,"error":"THC ist nicht aus"}
+//     {"type":"settings","id":8,"ok":1,"targetVolts":128.5,...,"lang":"en"}
+//     {"type":"settings","id":8,"ok":0,"error":"THC is not off (settings only without a cut)"}
 //
-// Settings are only accepted in state AUS (off, PASSTHROUGH) and with the menu
+// Settings are only accepted in state AUS/OFF (PASSTHROUGH) and with the menu
 // closed; they are range-checked and then saved to NVS.
+//
+// Language: "state" in the status and the "error" texts follow the device
+// language (texts.h). The JSON keys, "code" and the "hold" codes (EN, DIVE,
+// ECKE, SPG, ADC) are protocol identifiers and stay the same in every language;
+// a client should switch on "code" and "hold", not on "state".
 // ============================================================
 #pragma once
 #include <stddef.h>
@@ -56,9 +62,9 @@ bool setValue(ThcSettings& s, const char* key, float value, const char*& err);
 bool applySet(ThcSettings& s, const Message& m, const char*& err);
 
 struct Status {
-  const char* state;    // display name, e.g. "AKTIV" or "HOLD EN"
+  const char* state;    // display name in the device language, e.g. "AKTIV"/"ACTIVE"
   uint8_t code;         // ThcState as a number
-  const char* hold;     // hold reason ("" if none)
+  const char* hold;     // hold reason code, same in every language ("" if none)
   float volts, target, offset, lost, dvdt, vxy;
   bool en, arc, adc, mux;
   int rssi;

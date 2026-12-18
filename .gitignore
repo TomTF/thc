@@ -1,15 +1,15 @@
-# PlatformIO-Build und heruntergeladene Bibliotheken
+# PlatformIO build and downloaded libraries
 .pio/
 firmware/.vscode/.browse.c_cpp.db*
 firmware/.vscode/c_cpp_properties.json
 firmware/.vscode/launch.json
 firmware/.vscode/ipch
 
-# PC-Tests: erzeugte Programme und Bilder
+# PC tests: generated programs and images
 *.exe
 firmware/test_host/ui_preview/out/
 
-# KiCad: lokale Ansichtseinstellungen und Sicherungen
+# KiCad: local view settings and backups
 *.kicad_prl
 *-backups/
 fp-info-cache

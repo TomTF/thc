@@ -56,7 +56,7 @@ Open (can only be checked on the bench): real I2C behavior, concurrency, a Fluid
 ### K1 — PCNT counter: limit reset causes a phantom jump of ±32,767 steps
 `step_engine.cpp:50-65`: the delta calculation assumes a 16-bit **wrap**. The ESP32 PCNT, however, **jumps back to 0** when it reaches `counter_h_lim`/`l_lim`. This results in `(int16)(0 − 32767) = −32767`.
 - In state AUS (off) this is only a bookkeeping error.
-- In AKTIV/RÜCKZUG (active/retract) the value goes to the step generator via `moveRelative(fnDelta)`. At 400 steps/mm the THC then wants to move **≈ 82 mm**.
+- In ACTIVE/RETRACT (AKTIV/RUECKZUG) the value goes to the step generator via `moveRelative(fnDelta)`. At 400 steps/mm the THC then wants to move **≈ 82 mm**.
 - This happens when the Z machine position has swept more than 82 mm since boot and FluidNC steps are being passed through at exactly that moment, for example on the `G0 Z15` right after `M63`.
 
 **Fix:** count the H_LIM/L_LIM event with its own ISR into a 32-bit accumulator, or reset the counter consistently after every read. Plus a plausibility limit for `fnDelta` per 5 ms cycle (e.g. > 2000 → error, mux to FluidNC).
@@ -68,7 +68,7 @@ ESP32Encoder 0.11.7 automatically takes the first free unit: `unit = (pcnt_unit_
 **Fix:** use a fixed unit for the step counter, such as `PCNT_UNIT_7`. Better is a uniform driver: read the encoder via GPIO interrupt instead of PCNT.
 
 ### K3 — `M63` in the middle of a cut triggers a retract with the arc burning → torch dives into the sheet
-`thc_controller.cpp:122` + `134-145`: if only enable drops, the THC immediately goes to RÜCKZUG (retract) and moves the offset to 0 at up to 12 mm/s. The build guide, however, explicitly recommends `M63` **before corners and small contours**, i.e. during the cut. If the THC has corrected +5 mm upwards because of a wavy sheet, it moves the torch 5 mm down into the material on `M63`.
+`thc_controller.cpp:122` + `134-145`: if only enable drops, the THC immediately goes to RETRACT (RUECKZUG) and moves the offset to 0 at up to 12 mm/s. The build guide, however, explicitly recommends `M63` **before corners and small contours**, i.e. during the cut. If the THC has corrected +5 mm upwards because of a wavy sheet, it moves the torch 5 mm down into the material on `M63`.
 The same happens on arc loss or end of cut: a **positive** offset is actively moved **downwards** with the arc off. Tipped-up parts can then cause a collision.
 
 **Fix (state logic):**
@@ -113,7 +113,7 @@ The build guide requires it (section 8), but the wiring does not provide for it.
 - **NVS save during the cut:** the target voltage is saved automatically 3 s after turning the knob. A flash write stalls the cache of both cores. Save only in state AUS (off).
 - **Pierce delay:** according to the code the timer starts on *enable AND arc OK*, i.e. after `M62`. The docs say "after arc OK". It adds to the `G4` in the G-code.
 - **KY-040 encoder module:** has pullups to its `+` pin, which must go to **3.3 V**, not 5 V.
-- **ADS1115 input impedance** (~3 MΩ differential at ±4.096 V): with the 50 kΩ source this gives ≈ 1.5 % gain error. Calibration via V-Skal (voltage scale) covers this.
+- **ADS1115 input impedance** (~3 MΩ differential at ±4.096 V): with the 50 kΩ source this gives ≈ 1.5 % gain error. Calibration via the menu item "V scale" (V-Skalierung) covers this.
 
 ## ✅ Checked and OK
 

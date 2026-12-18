@@ -18,9 +18,9 @@ Over Wi-Fi the THC sends its state via WebSocket to [Kerf](https://github.com/To
 
 Board Rev A, 150 × 100 mm, 2 layers, through-hole parts and plug-in modules only, except for the ISO1540. The isolated measurement island is at the bottom right. Schematic as PDF: [pcb/THC_schematic.pdf](pcb/THC_schematic.pdf).
 
-<img src="docs/oled_screens.png" alt="OLED screens: splash screen, main screen in AUS, AKTIV, HOLD, mux error and menu" width="700">
+<img src="docs/oled_screens.png" alt="OLED screens in English: start screen, main screen in OFF, ACTIVE and HOLD CORNER, mux fault, and the settings menu with the language item" width="700">
 
-The OLED screens, rendered on the PC with `firmware/test_host/ui_preview/` (see [Tests on the PC](#tests-on-the-pc)). The display texts are in German; the English meaning is given in brackets below where it matters.
+The OLED screens, rendered on the PC with `firmware/test_host/ui_preview/` (see [Tests on the PC](#tests-on-the-pc)). The device texts are in English or German, switchable on the device ([German screens](docs/oled_screens_de.png)). These docs use the English texts and give the German ones in brackets where it helps.
 
 ## Features
 
@@ -28,9 +28,9 @@ The OLED screens, rendered on the PC with `firmware/test_host/ui_preview/` (see 
 
 - Control loop at 200 Hz, ADS1115 at 860 samples/s, exponential moving average (EMA) as filter.
 - P controller with deadband: gain 0.35 mm/s per volt of deviation, deadband ±1.5 V, at most 12 mm/s.
-- States: AUS (off) → WARTE ARC (wait for arc) → PIERCE → AKTIV (active) ⇄ HOLD → RÜCKZUG (retract) → AUS.
+- States: OFF → WAIT ARC → PIERCE → ACTIVE ⇄ HOLD → RETRACT → OFF (German: AUS, WARTE ARC, PIERCE, AKTIV, HOLD, RUECKZUG).
 - Travel from the start of the cut is limited: at most 8 mm up and 3 mm down.
-- HOLD freezes the height. Triggers: `M63 P0` during the cut (EN), voltage jump above 40 V/s (anti-dive), XY speed below 80 % of the cutting speed (corner lock), voltage outside 50–250 V (SPG, voltage), measurement error (ADC).
+- HOLD freezes the height. Triggers: `M63 P0` during the cut (HOLD EN), voltage jump above 40 V/s (HOLD DIVE), XY speed below 80 % of the cutting speed (HOLD CORNER, German ECKE), voltage outside 50–250 V (HOLD VOLT, German SPG), measurement error (HOLD ADC).
 - After arc off: if the THC has lowered the torch, it moves up immediately. If it has raised the torch, it never actively moves down; instead it shortens FluidNC's next upward move (`G0 Z15` after `M5`) by its offset.
 
 **Step generator** ([step_engine.cpp](firmware/src/step_engine.cpp))
@@ -43,7 +43,8 @@ The OLED screens, rendered on the PC with `firmware/test_host/ui_preview/` (see 
 
 - OLED with 128 × 64 pixels (I2C) and rotary encoder with push button, remote-mounted via a 10-pin ribbon cable on J5.
 - Main screen: state, target and actual voltage, offset, XY speed. Target voltage set with the knob in 0.5 V steps.
-- Menu with 14 settings, only when the THC is off. Settings are saved to flash (NVS), also only when the THC is off.
+- Menu with 15 items (14 settings plus the language), only when the THC is off. Settings are saved to flash (NVS), also only when the THC is off.
+- Texts in English or German: menu item "Sprache/Language", serial command `lang de|en`, or over the WebSocket. A new device starts in English; see [Language](firmware/README.md#language) for building with German as the default.
 
 **Wi-Fi and Kerf** ([net.cpp](firmware/src/net.cpp), [remote.h](firmware/include/remote.h))
 
@@ -163,11 +164,12 @@ Only needed if you want to use Kerf. In the serial console (115200 baud, line en
 ```text
 wifi <name> <password>
 wifi "name with spaces" <password>
-wifi aus        # delete credentials, Wi-Fi off ("aus" = off)
+wifi off        # delete credentials, Wi-Fi off (German: wifi aus)
 wifi            # show status
+help            # all commands (German: hilfe)
 ```
 
-The credentials are stored in the ESP32's flash (NVS), not in the source code. The THC only takes them over in state AUS (off) and then restarts. After that it can be reached at `ws://thc-plasma.local:81/`.
+The credentials are stored in the ESP32's flash (NVS), not in the source code. The THC only takes them over in state OFF and then restarts. After that it can be reached at `ws://thc-plasma.local:81/`. The console accepts German and English command words; the full list is in [firmware/README.md](firmware/README.md#serial-console).
 
 ### 6. Wire it up
 
@@ -190,32 +192,32 @@ Merge [fluidnc_plasma_snippet.yaml](fluidnc_plasma_snippet.yaml) into the Corgi 
 The full procedure is in the [build guide, section 7](BUILD_GUIDE.md#7-commissioning). In short:
 
 1. Without plasma: power supply, I2C devices in the serial log, Z can be jogged from FluidNC (also with the ESP32 unpowered).
-2. Calibrate: bench power supply on the measurement input, adjust the reading with `V-Skal` (voltage scale, 100) and `V-Offset`.
+2. Calibrate: bench power supply on the measurement input, adjust the reading with the menu items "V scale" (V-Skalierung, 100) and "V offset" (V-Offset).
 3. Direction: a voltage above target must move Z down. If not, invert `DIR_UP_LEVEL` in [thc_config.h](firmware/include/thc_config.h).
-4. Reset test: reset the ESP32 in state AKTIV (active); Z must immediately be movable from FluidNC again.
+4. Reset test: reset the ESP32 in state ACTIVE (AKTIV); Z must immediately be movable from FluidNC again.
 5. E-stop test: E-stop pressed, `M3` → no continuity between CPC 3 and CPC 4.
 6. Dry run without torch: Z position in FluidNC the same before and after the program, `amb=0` in the log.
-7. First cut, carefully: gain 0.2, deadband 3 V, max. up 5 mm. Then raise the gain until the kerf is even without Z pumping.
+7. First cut, carefully: Gain 0.2, Deadband 3 V, Max. up 5 mm. Then raise the gain until the kerf is even without Z pumping.
 
 The target voltage comes from the Powermax cut chart (material, sheet thickness, current, consumables).
 
 ## Tests on the PC
 
-The simulation compiles the real files `step_engine.cpp` and `thc_controller.cpp` against mocked ESP32 hardware and simulates FluidNC, the switch, the Z motor and a sheet with changing height. A second test checks the WebSocket protocol (`remote.cpp`). All you need is `g++` (on Windows e.g. MinGW):
+The simulation compiles the real files `step_engine.cpp` and `thc_controller.cpp` against mocked ESP32 hardware and simulates FluidNC, the switch, the Z motor and a sheet with changing height. A second test checks the WebSocket protocol (`remote.cpp`), a third the device texts in both languages (do they fit the display?) and the serial commands. All you need is `g++` (on Windows e.g. MinGW):
 
 ```bash
 sh firmware/test_host/run_tests.sh
 ```
 
-Expected output at the end: `90 checks, 0 failures` and `Remote access: 22 checks, 0 failures`.
+Expected output at the end: `96 checks, 0 failures`, `Remote access: 30 checks, 0 failures` and `Texts and console: 304 checks, 0 failures`.
 
-The OLED screens can also be rendered on the PC (needs one `pio run` first so the Adafruit GFX library is present):
+The OLED screens can also be rendered on the PC, in both languages (needs Python with Pillow, and one `pio run` first so the Adafruit GFX library is present):
 
 ```bash
 sh firmware/test_host/ui_preview/run_ui_preview.sh
 ```
 
-Not covered: real I2C behavior, operating the menu, the interaction of both cores, a FluidNC step exactly at the moment of changeover, minimum pulse widths of the driver. That can only be tested on the bench.
+Not covered: real I2C behavior, operating the menu with the knob, the interaction of both cores, a FluidNC step exactly at the moment of changeover, minimum pulse widths of the driver. That can only be tested on the bench.
 
 ## Status
 
@@ -225,7 +227,7 @@ As of December 2026.
 
 - Schematic and board Rev A: ERC and DRC without errors, including the clearance rules for the measurement island and the start circuit (verification status in [pcb/README.md](pcb/README.md#verification-status-2026-11-12)).
 - Fabrication data, BOM, assembly plan.
-- Firmware with Wi-Fi interface for Kerf. PC test: 90 + 22 checks without failures.
+- Firmware with Wi-Fi interface for Kerf, texts in English and German. PC tests: 96 + 30 + 304 checks without failures.
 - Two independent review rounds for hardware and firmware, findings incorporated ([DESIGN_REVIEW.md](DESIGN_REVIEW.md)).
 
 **Not done yet**
@@ -243,8 +245,8 @@ As of December 2026.
 
 **Notes on the documents**
 
-- Section 5 of the build guide still describes the firmware without Wi-Fi. [firmware/README.md](firmware/README.md) is current.
-- The build guide mentions a 0.96″ OLED (SSD1306). The choice is now a 2.42″ OLED with SSD1309 ([CONTROL_PANEL.md](CONTROL_PANEL.md), [PARTS_LIST.md](PARTS_LIST.md)). Both have 128 × 64 pixels and I2C; the firmware uses the SSD1306 driver.
+- The display is a 2.42″ OLED with SSD1309 ([CONTROL_PANEL.md](CONTROL_PANEL.md), [PARTS_LIST.md](PARTS_LIST.md)). It has 128 × 64 pixels and I2C like the common 0.96″ SSD1306 modules; the firmware uses the Adafruit SSD1306 driver. SSD1309 modules usually work with it; this is still to be confirmed on the bench.
+- The firmware details (menu, console commands, protocol) are in [firmware/README.md](firmware/README.md); the build guide only gives the overview.
 
 ## Safety
 

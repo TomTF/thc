@@ -28,6 +28,7 @@
 #include "thc_settings.h"
 #include "step_engine.h"
 #include "arc_sensor.h"
+#include "texts.h"
 
 namespace ThcController {
 
@@ -151,8 +152,7 @@ static void muxError() {
   // physical - FluidNC = offset minus steps not yet executed
   sLostSteps = sOffset - StepEngine::distanceToGo();
   if (sLostSteps != 0)
-    Serial.printf("WARNUNG: Z-Position weicht um %.2f mm von FluidNC ab - neu referenzieren!\n",
-                  sLostSteps / gSettings.stepsPerMm);
+    Serial.printf(tx(Txt::Z_LOST), sLostSteps / gSettings.stepsPerMm);
   StepEngine::forceFluidnc();
   sOffset = 0;
   sFrac = 0.0f;
@@ -180,14 +180,14 @@ void loop200Hz() {
 
   // Counter plausibility: this many steps in 5 ms are impossible
   if (fn > FN_DELTA_MAX || fn < -FN_DELTA_MAX) {
-    Serial.printf("FEHLER: FluidNC-Z-Delta %ld unplausibel\n", (long)fn);
+    Serial.printf(tx(Txt::FN_DELTA), (long)fn);
     if (muxThc) { muxError(); return; }
     fn = 0;
   }
 
   // Hardware readback: the mux must be where the firmware expects it
   if (muxThc && !StepEngine::muxReadback()) {
-    Serial.println(F("FEHLER: Mux-Rücklesen LOW bei THC-Betrieb"));
+    Serial.println(tx(Txt::MUX_READBACK));
     muxError();
     return;
   }
@@ -231,7 +231,7 @@ void loop200Hz() {
           setState(ThcState::ACTIVE);
         } else if (r == StepEngine::Switch::REFUSED) {
           // SELECT level does not reach the mux -> THC stays off
-          Serial.println(F("FEHLER: Mux-Umschaltung nicht rücklesbar (R12/R14/U2 prüfen)"));
+          Serial.println(tx(Txt::MUX_SWITCH));
           sMuxFault = true;
           setState(ThcState::PASSTHROUGH);
         }
@@ -293,19 +293,19 @@ HoldReason holdReason() { return sReason; }
 
 const char* stateName() {
   switch (sState) {
-    case ThcState::PASSTHROUGH:  return "AUS";
-    case ThcState::WAIT_ARC:     return "WARTE ARC";
-    case ThcState::PIERCE_DELAY: return "PIERCE";
-    case ThcState::ACTIVE:       return "AKTIV";
-    case ThcState::RETRACT:      return "RUECKZUG";
+    case ThcState::PASSTHROUGH:  return tx(Txt::ST_OFF);
+    case ThcState::WAIT_ARC:     return tx(Txt::ST_WAIT_ARC);
+    case ThcState::PIERCE_DELAY: return tx(Txt::ST_PIERCE);
+    case ThcState::ACTIVE:       return tx(Txt::ST_ACTIVE);
+    case ThcState::RETRACT:      return tx(Txt::ST_RETRACT);
     case ThcState::HOLD:
       switch (sReason) {
-        case HoldReason::ENABLE_OFF: return "HOLD EN";
-        case HoldReason::DIVE:       return "HOLD DIVE";
-        case HoldReason::CORNER:     return "HOLD ECKE";
-        case HoldReason::VOLTAGE:    return "HOLD SPG";
-        case HoldReason::ADC:        return "HOLD ADC";
-        default:                     return "HOLD";
+        case HoldReason::ENABLE_OFF: return tx(Txt::ST_HOLD_EN);
+        case HoldReason::DIVE:       return tx(Txt::ST_HOLD_DIVE);
+        case HoldReason::CORNER:     return tx(Txt::ST_HOLD_CORNER);
+        case HoldReason::VOLTAGE:    return tx(Txt::ST_HOLD_VOLT);
+        case HoldReason::ADC:        return tx(Txt::ST_HOLD_ADC);
+        default:                     return tx(Txt::ST_HOLD);
       }
   }
   return "?";

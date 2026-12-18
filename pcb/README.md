@@ -75,8 +75,10 @@ E-stop shuts off the torch independently of board, PhotoMOS and Corgi — even i
 | 7 | Encoder button | 8 | GND (encoder C + button) |
 | 9 | +3V3 | 10 | GND |
 
-OLED: VCC → 1, GND → 2, SDA → 3, SCL → 4 (the OLED module must have its own I2C pull-ups — true for almost all
-0.96″ modules). EC11: A → 5, B → 6, C (middle) → 8, button → 7 and 10.
+OLED (2.42″ SSD1309, I2C): VDD → 1, GND → 2, SDA → 3, SCL → 4. The board has no pull-ups on SDA/SCL; most OLED
+modules have their own. If the display shows errors or stays dark, add 2 × 4.7 kΩ to +3V3 at the display
+(see [CONTROL_PANEL.md](../CONTROL_PANEL.md)). KY-040 encoder module: CLK → 5, DT → 6, SW → 7, GND → 8, + → 9.
+A bare EC11 works too: A → 5, B → 6, C (middle) → 8, button → 7 and 10 (pull-ups R32–R34 are on the board).
 
 ## Assembly order
 

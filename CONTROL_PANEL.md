@@ -129,8 +129,10 @@ already copes with bouncing by itself; the capacitors are a reserve for the plas
 
 1. Without display and encoder: switch on the THC, check with a multimeter at the IDC socket: pin 1/9 = 3.3 V
    against pin 2, pin 5/6/7 = 3.3 V (pull-ups).
-2. Plug in adapter, OLED and encoder. The OLED must show "ESP32 THC".
+2. Plug in adapter, OLED and encoder. After power-up the OLED briefly shows the start screen: "THC", below it
+   "Plasma height control" (German: "Plasma-Hoehenregelung") and "ESP32 / Powermax 45". Then the main screen follows.
 3. If it stays dark: check the SDA/SCL wiring (swapped?), then the I2C address with a scan (expected 0x3C).
 4. Turn the encoder: the target voltage changes by 0.5 V per detent. If it only changes on every second
    detent, the encoder type is wrong (see requirements above).
-5. Short press on the button (THC off) → the menu opens.
+5. Short press on the button (THC off) → the menu opens. The last item, "Sprache/Language", switches the
+   device texts between German and English (see [firmware/README.md](firmware/README.md#language)).

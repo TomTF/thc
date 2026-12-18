@@ -19,6 +19,7 @@
 #include "step_engine.h"
 #include "arc_sensor.h"
 #include "thc_controller.h"
+#include "texts.h"
 
 ThcSettings gSettings;
 SerialMock Serial;
@@ -158,7 +159,9 @@ static void fluidncTick() {
   fnPos += d;
 }
 
-struct Watch { long minPhys = 0x7fffffffL, maxPhys = -0x7fffffffL; bool sawHoldDive = false, sawHoldCorner = false, sawActive = false; };
+struct Watch { long minPhys = 0x7fffffffL, maxPhys = -0x7fffffffL; bool sawHoldDive = false, sawHoldCorner = false, sawActive = false;
+               std::string diveDe, diveEn, cornerDe, cornerEn; };
+static std::string stEn();
 static Watch W;
 static uint64_t tick = 0;
 static void runMs(double ms) {
@@ -173,10 +176,15 @@ static void runMs(double ms) {
       ThcController::loop200Hz();
       if (phys < W.minPhys) W.minPhys = phys;
       if (phys > W.maxPhys) W.maxPhys = phys;
-      const char* s = ThcController::stateName();
-      if (!strcmp(s, "HOLD DIVE")) W.sawHoldDive = true;
-      if (!strcmp(s, "HOLD ECKE")) W.sawHoldCorner = true;
-      if (!strcmp(s, "AKTIV")) W.sawActive = true;
+      const ThcState s = ThcController::state();
+      const HoldReason r = ThcController::holdReason();
+      if (s == ThcState::HOLD && r == HoldReason::DIVE && !W.sawHoldDive) {
+        W.sawHoldDive = true; W.diveDe = ThcController::stateName(); W.diveEn = stEn();
+      }
+      if (s == ThcState::HOLD && r == HoldReason::CORNER && !W.sawHoldCorner) {
+        W.sawHoldCorner = true; W.cornerDe = ThcController::stateName(); W.cornerEn = stEn();
+      }
+      if (s == ThcState::ACTIVE) W.sawActive = true;
     }
   }
 }
@@ -187,7 +195,15 @@ static void moveFluidnc(long target, double timeoutMs = 20000) {
   while (fnPos != fnTarget && t < timeoutMs) { runMs(5); t += 5; }
 }
 static long mm(double v) { return (long)lround(v * gSettings.stepsPerMm); }
+// State name as shown on the OLED. The checks below use the German names;
+// stEn() reads the same state in English.
 static std::string st() { return ThcController::stateName(); }
+static std::string stEn() {
+  Texts::setLang(Lang::EN);
+  std::string s = ThcController::stateName();
+  Texts::setLang(Lang::DE);
+  return s;
+}
 
 // Start a cut: Z to cut height, arc on, M62, wait until AKTIV
 static void startCut(long cutHeightAbs) {
@@ -210,6 +226,7 @@ static void checkHandover(const char* name) {
 }
 
 int main() {
+  Texts::setLang(Lang::DE);
   gSettings = ThcSettings();
   float v = gSettings.zRapid > gSettings.maxSpeed ? gSettings.zRapid : gSettings.maxSpeed;
   StepEngine::begin(gSettings.stepsPerMm, v, gSettings.accel);
@@ -254,12 +271,14 @@ int main() {
   runMs(100);
   moveFluidnc(mm(5)); moveFluidnc(TOP);
   CHECK(st() == "AUS", "T1: state %s", st().c_str());
+  CHECK(stEn() == "OFF", "T1: English state %s", stEn().c_str());
   CHECK(phys == fnPos, "T1: passthrough loses steps (%ld vs %ld)", phys, fnPos);
 
   printf("== T2 cut on a flat sheet\n");
   resetWatch();
   startCut(mm(CUT_H_MM));
   CHECK(st() == "AKTIV", "T2: not AKTIV after pierce, but %s", st().c_str());
+  CHECK(stEn() == "ACTIVE", "T2: English state %s instead of ACTIVE", stEn().c_str());
   runMs(2000);
   CHECK(labs(phys - mm(CUT_H_MM)) < mm(0.4), "T2: height drifts on a flat sheet (%ld)", phys);
   endCut(TOP);
@@ -286,12 +305,14 @@ int main() {
   enOn = false; runMs(50);                                          // M63 with the arc burning (+ debounce)
   long beforeHold = phys; resetWatch(); runMs(400);
   CHECK(st() == "HOLD EN", "T3: not HOLD EN after M63, but %s", st().c_str());
+  CHECK(stEn() == "HOLD EN", "T3: English state %s instead of HOLD EN", stEn().c_str());
   CHECK(W.minPhys >= beforeHold - 2 && W.maxPhys <= beforeHold + 2, "T3: height changes in HOLD (%ld..%ld, before %ld)",
         W.minPhys, W.maxPhys, beforeHold);
   long atArcOff = phys;
   arcOn = false; resetWatch(); runMs(500);                         // arc off
   CHECK(W.minPhys >= atArcOff, "T3: torch moves down after arc off (min %ld < %ld)", W.minPhys, atArcOff);
   CHECK(st() == "RUECKZUG", "T3: state after arc off %s", st().c_str());
+  CHECK(stEn() == "RETRACT", "T3: English state after arc off %s", stEn().c_str());
   resetWatch();
   moveFluidnc(TOP); runMs(300);                                    // retract: offset is accounted for
   CHECK(W.minPhys >= atArcOff, "T3: downward move during retract");
@@ -362,6 +383,7 @@ int main() {
   resetWatch();
   plateJump = -mm(1.5); runMs(60);
   CHECK(W.sawHoldDive, "T8: anti-dive does not engage");
+  CHECK(W.diveDe == "HOLD DIVE" && W.diveEn == "HOLD DIVE", "T8: state names %s / %s", W.diveDe.c_str(), W.diveEn.c_str());
   CHECK(W.minPhys > beforeJump - mm(0.3), "T8: torch dives on the voltage jump (%.2f mm)", (W.minPhys - beforeJump) / gSettings.stepsPerMm);
   plateJump = 0; runMs(500);
   endCut(TOP);
@@ -376,6 +398,7 @@ int main() {
   resetWatch();
   xyTicksPerStep = 25; runMs(200);   // 20 mm/s = 40 %
   CHECK(W.sawHoldCorner, "T9: corner lock does not engage");
+  CHECK(W.cornerDe == "HOLD ECKE" && W.cornerEn == "HOLD CORNER", "T9: state names %s / %s", W.cornerDe.c_str(), W.cornerEn.c_str());
   xyTicksPerStep = 10; runMs(300);
   CHECK(st() == "AKTIV", "T9: not AKTIV again after the corner (%s)", st().c_str());
   xyTicksPerStep = 0;

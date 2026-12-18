@@ -171,7 +171,7 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 <rect class="box" x="660" y="120" width="210" height="80" rx="10"/><text class="t-title" x="765" y="150" text-anchor="middle">Powermax 45 SYNC</text>
 <text class="t-muted" x="765" y="170" text-anchor="middle">CPC socket</text>
 <rect class="box" x="660" y="230" width="210" height="50" rx="10"/><text class="t-title" x="765" y="254" text-anchor="middle">E-stop (NC contact)</text><text class="t-muted" x="765" y="271" text-anchor="middle">in the CPC 3 line</text>
-<rect class="box" x="360" y="430" width="180" height="50" rx="10"/><text class="t-title" x="450" y="460" text-anchor="middle">Control panel (lid)</text>
+<rect class="box" x="360" y="430" width="180" height="50" rx="10"/><text class="t-title" x="450" y="460" text-anchor="middle">Control panel</text>
 <path class="wire" stroke="var(--w24)" d="M230,56 L450,56 L450,70"/>
 <text class="t-wire" x="250" y="48" fill="var(--w24)">St. 1 · 24 V</text>
 <path class="wire" stroke="var(--wfn)" d="M230,160 L300,160"/>
@@ -221,9 +221,9 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 
 <path class="wire" stroke="var(--wgnd)" d="M280,152 L450,152 L450,152 L620,152"/>
 <text class="t-wire" x="292" y="145" fill="var(--wgnd)">black · 0 V</text>
-<text class="t-muted" x="30" y="226">On the board: polyfuse 0.5 A → reverse polarity protection → TVS → R-78E (5 V, no adjustment needed)</text>
+<text class="t-muted" x="30" y="226">On the board: polyfuse 0.5 A → reverse polarity protection (1N5819) → TSR 1-2450 (5 V, no adjustment needed)</text>
 
-</svg><figcaption>Two wires, done: the 5 V regulator is now on the board (R-78E), there is nothing left to adjust.</figcaption></figure>
+</svg><figcaption>Two wires, done: the 5 V switching regulator is on the board (Traco TSR 1-2450, accepts 6.5–36 V), there is nothing to adjust.</figcaption></figure>
 <div class="tablewrap"><table><tr><th>Terminal</th><th>Signal</th><th>Connection</th><th>Wire</th></tr>
 <tr><td class="mono">X1.1</td><td>+24 V</td><td>Power supply V+</td><td><span class="dot" style="background:var(--w24)"></span>orange</td></tr>
 <tr><td class="mono">X1.2</td><td>GND</td><td>Power supply V− (0 V)</td><td><span class="dot" style="background:var(--wgnd)"></span>black</td></tr>
@@ -232,7 +232,7 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 <ul class="check">
 <li><input type="checkbox" id="c10"><label for="c10">Green LED <span class="pill">D3</span> is lit</label></li>
 <li><input type="checkbox" id="c11"><label for="c11"><span class="pill">X4.4</span> to <span class="pill">X4.3</span> reads 4.9–5.1 V</label></li>
-<li><input type="checkbox" id="c12"><label for="c12">Then plug in the ESP32: red board LED lights up, the USB log reports "ESP32-THC bereit." (ready)</label></li>
+<li><input type="checkbox" id="c12"><label for="c12">Then plug in the ESP32: red board LED lights up, the USB log (115200 baud) reports "ESP32-THC ready." (German: "ESP32-THC bereit.")</label></li>
 </ul>
 </section>
 
@@ -302,8 +302,8 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 <div class="note">To enable the corner lock: in the THC menu set <span class="pill">Steps/mm XY</span> to the value of the X/Y axis. If it stays at 0, the corner lock is off and X2.3/X2.4 can stay empty.</div>
 <div class="checktitle">✓ Check before you carry on</div>
 <ul class="check">
-<li><input type="checkbox" id="c20"><label for="c20">Serial log: jog Z in FluidNC → in state <span class="pill">AUS</span> (off) no error message "Z-Delta unplausibel" (implausible Z delta)</label></li>
-<li><input type="checkbox" id="c21"><label for="c21">Corner lock in use: while jogging XY the OLED shows a speed at the bottom right <span class="pill">v…</span></label></li>
+<li><input type="checkbox" id="c20"><label for="c20">Serial log: jog Z in FluidNC → in state <span class="pill">OFF</span> (AUS) no error message "implausible FluidNC Z delta" (German: "FluidNC-Z-Delta … unplausibel")</label></li>
+<li><input type="checkbox" id="c21"><label for="c21">Corner lock in use: while jogging XY the OLED shows the XY speed at the bottom right, e.g. <span class="pill">1850 mm/s</span></label></li>
 </ul>
 </section>
 
@@ -360,7 +360,7 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 <div class="checktitle">✓ Check before you carry on</div>
 <ul class="check">
 <li><input type="checkbox" id="c30"><label for="c30">ESP32 <strong>unplugged</strong>, CNC on: Z jogs normally in FluidNC (the pulldown holds the multiplexer on FluidNC)</label></li>
-<li><input type="checkbox" id="c31"><label for="c31">ESP32 plugged in, THC in state <span class="pill">AUS</span> (off): Z jogs the same way, same direction, same distance</label></li>
+<li><input type="checkbox" id="c31"><label for="c31">ESP32 plugged in, THC in state <span class="pill">OFF</span> (AUS): Z jogs the same way, same direction, same distance</label></li>
 <li><input type="checkbox" id="c32"><label for="c32">100 mm Z travel in FluidNC = 100 mm on the ruler (no lost steps)</label></li>
 </ul>
 </section>
@@ -434,7 +434,7 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 </table></div><div class="note">Matching YAML snippet: <span class="pill">fluidnc_plasma_snippet.yaml</span>. The Corgi output for TRCH+ has to supply ~30 mA briefly at switch-on and ~8 mA continuously (the red LED lights brightly). The torch input is designed for 5 V; for a 12/24 V enable signal increase R16 (1.5 kΩ or 2.7 kΩ).</div>
 <div class="checktitle">✓ Check before you carry on</div>
 <ul class="check">
-<li><input type="checkbox" id="c40"><label for="c40">FluidNC console <code>M64 P0</code> → OLED shows <span class="pill">EN:1</span>; <code>M65 P0</code> → <span class="pill">EN:0</span></label></li>
+<li><input type="checkbox" id="c40"><label for="c40">FluidNC console <code>M64 P0</code> → the <span class="pill">EN</span> field at the top right of the OLED turns solid (serial log <code>EN=1</code>); <code>M65 P0</code> → outline only again (<code>EN=0</code>)</label></li>
 <li><input type="checkbox" id="c41"><label for="c41">Plasma cutter <strong>not</strong> connected yet: <code>M3 S1000</code> → red LED on, continuity X5.1 ↔ X5.2 (a few Ω); <code>M5</code> → off</label></li>
 <li><input type="checkbox" id="c42"><label for="c42">When the Corgi powers up or resets, the red LED stays <strong>dark</strong></label></li>
 </ul>
@@ -493,7 +493,7 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 </table></div><div class="warn"><strong>Verify the pinout:</strong> before connecting, compare with the connection diagram in the Hypertherm manual (Operator Manual 811470 / Mechanized Cutting Guide 810480). The colours apply to the original Hypertherm cable. According to Hypertherm the machine interface should be installed by qualified personnel.</div>
 <div class="checktitle">✓ Check before you carry on</div>
 <ul class="check">
-<li><input type="checkbox" id="c50"><label for="c50">Plasma cutter off + plug pulled, cable <em>unplugged</em> at the Powermax: wire jumper X5.3 ↔ X5.4 → OLED <span class="pill">ARC:1</span> and the FluidNC input reports active</label></li>
+<li><input type="checkbox" id="c50"><label for="c50">Plasma cutter off + plug pulled, cable <em>unplugged</em> at the Powermax: wire jumper X5.3 ↔ X5.4 → the <span class="pill">ARC</span> field on the OLED turns solid (serial log <code>ARC=1</code>) and the FluidNC input reports active</label></li>
 <li><input type="checkbox" id="c51"><label for="c51"><code>M3</code>: continuity CPC 3 ↔ CPC 4 at the cable end (via PhotoMOS and E-stop)</label></li>
 <li><input type="checkbox" id="c52"><label for="c52">E-stop pressed, <code>M3</code>: CPC 3 ↔ CPC 4 <strong>open</strong></label></li>
 </ul>
@@ -532,7 +532,7 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 <text class="t-warn" x="30" y="266">Shield to PE (CPC 13) ONLY at the plasma cutter — cut it off insulated at the THC end.</text>
 <text class="t-muted" x="30" y="288">Route the measurement line as far as possible from motor, mains and control lines.</text>
 <path class="wire dashed" stroke="var(--muted)" d="M280,192 L330,192 L330,214"/><text class="t-pin" x="338" y="218">→ PE at the Powermax</text>
-</svg><figcaption>On the board: 2:1 pre-divider (R24/R25), filter (C9), clamp diodes, ADS1115 module; powered through the isolated DC/DC converter, data through the ISO1540 isolator. Overall ratio 100:1 (<span class="pill">V-Skal = 100</span>, voltage scale).</figcaption></figure>
+</svg><figcaption>On the board: 2:1 pre-divider (R24/R25), filter (C9), clamp diodes, ADS1115 module; powered through the isolated DC/DC converter, data through the ISO1540 isolator. Overall ratio 100:1 (menu item <span class="pill">V scale</span> = 100, German "V-Skalierung").</figcaption></figure>
 <div class="tablewrap"><table><tr><th>Terminal</th><th>Signal</th><th>Connection</th><th>Wire</th></tr>
 <tr><td class="mono">X7.1</td><td>CPC6+</td><td>divided voltage + (divider output)</td><td><span class="dot" style="background:var(--wiso)"></span>white (Hypertherm)</td></tr>
 <tr><td class="mono">X7.2</td><td>CPC5−</td><td>divided voltage − (= GND_ISO)</td><td><span class="dot" style="background:var(--wiso)"></span>black (Hypertherm)</td></tr>
@@ -548,39 +548,45 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 
 <section class="station" id="s7">
 <div class="stationhead"><span class="stnum">Station 7</span><h2>Control panel to J5</h2></div>
-<p class="goal">Goal: OLED and rotary knob sit in the lid and hang on a 10-wire ribbon cable — the lid stays removable.</p>
-<figure><svg viewBox="0 0 900 330" role="img" aria-label="Boxed header J5 with ten pins; OLED on pins 1 to 4, encoder on pins 5 to 8 and 10">
+<p class="goal">Goal: OLED and rotary knob sit in the front panel and hang on a 10-wire ribbon cable. Details and the optional pluggable adapter: <span class="mono">CONTROL_PANEL.md</span>.</p>
+<figure><svg viewBox="0 0 900 330" role="img" aria-label="Boxed header J5 with ten pins; OLED on pins 1 to 4, KY-040 encoder on pins 5 to 9, pin 10 unused">
 <rect class="box" x="250" y="40" width="310" height="250" rx="8" stroke-width="2"/>
 <text class="t-title" x="405" y="30" text-anchor="middle">J5 · boxed header 2×5</text>
 <path d="M250,150 L240,150 L240,180 L250,180" fill="none" stroke="var(--ink)" stroke-width="2"/>
 <text class="t-muted" x="234" y="196" text-anchor="end">key slot</text>
-<rect x="372" y="62" width="16" height="16" fill="var(--ink)"/><text class="t-pin" x="362" y="74" text-anchor="end">1 · +3V3</text><circle cx="430" cy="70" r="8" fill="var(--ink)"/><text class="t-pin" x="448" y="74" text-anchor="start">2 · GND</text><circle cx="380" cy="118" r="8" fill="var(--ink)"/><text class="t-pin" x="362" y="122" text-anchor="end">3 · SDA</text><circle cx="430" cy="118" r="8" fill="var(--ink)"/><text class="t-pin" x="448" y="122" text-anchor="start">4 · SCL</text><circle cx="380" cy="166" r="8" fill="var(--ink)"/><text class="t-pin" x="362" y="170" text-anchor="end">5 · ENC A</text><circle cx="430" cy="166" r="8" fill="var(--ink)"/><text class="t-pin" x="448" y="170" text-anchor="start">6 · ENC B</text><circle cx="380" cy="214" r="8" fill="var(--ink)"/><text class="t-pin" x="362" y="218" text-anchor="end">7 · ENC SW</text><circle cx="430" cy="214" r="8" fill="var(--ink)"/><text class="t-pin" x="448" y="218" text-anchor="start">8 · GND</text><circle cx="380" cy="262" r="8" fill="var(--ink)"/><text class="t-pin" x="362" y="266" text-anchor="end">9 · +3V3</text><circle cx="430" cy="262" r="8" fill="var(--ink)"/><text class="t-pin" x="448" y="266" text-anchor="start">10 · GND</text><rect class="box" x="20" y="60" width="150" height="110" rx="8"/>
-<text class="t-title" x="95" y="84" text-anchor="middle">OLED SSD1306</text>
-<text class="t-pin" x="95" y="108" text-anchor="middle">VCC → 1 · GND → 2</text>
-<text class="t-pin" x="95" y="128" text-anchor="middle">SDA → 3 · SCL → 4</text>
-<text class="t-muted" x="95" y="150" text-anchor="middle">I2C 0x3C</text>
+<rect x="372" y="62" width="16" height="16" fill="var(--ink)"/><text class="t-pin" x="362" y="74" text-anchor="end">1 · +3V3</text><circle cx="430" cy="70" r="8" fill="var(--ink)"/><text class="t-pin" x="448" y="74" text-anchor="start">2 · GND</text><circle cx="380" cy="118" r="8" fill="var(--ink)"/><text class="t-pin" x="362" y="122" text-anchor="end">3 · SDA</text><circle cx="430" cy="118" r="8" fill="var(--ink)"/><text class="t-pin" x="448" y="122" text-anchor="start">4 · SCL</text><circle cx="380" cy="166" r="8" fill="var(--ink)"/><text class="t-pin" x="362" y="170" text-anchor="end">5 · ENC A</text><circle cx="430" cy="166" r="8" fill="var(--ink)"/><text class="t-pin" x="448" y="170" text-anchor="start">6 · ENC B</text><circle cx="380" cy="214" r="8" fill="var(--ink)"/><text class="t-pin" x="362" y="218" text-anchor="end">7 · ENC SW</text><circle cx="430" cy="214" r="8" fill="var(--ink)"/><text class="t-pin" x="448" y="218" text-anchor="start">8 · GND</text><circle cx="380" cy="262" r="8" fill="var(--ink)"/><text class="t-pin" x="362" y="266" text-anchor="end">9 · +3V3</text><circle cx="430" cy="262" r="8" fill="var(--ink)"/><text class="t-pin" x="448" y="266" text-anchor="start">10 · GND</text><rect class="box" x="20" y="60" width="170" height="110" rx="8"/>
+<text class="t-title" x="105" y="84" text-anchor="middle">OLED 2.42″ SSD1309</text>
+<text class="t-pin" x="105" y="108" text-anchor="middle">VDD → 1 · GND → 2</text>
+<text class="t-pin" x="105" y="128" text-anchor="middle">SDA → 3 · SCL → 4</text>
+<text class="t-muted" x="105" y="150" text-anchor="middle">I2C, usually 0x3C</text>
 <rect class="box" x="640" y="60" width="240" height="150" rx="8"/>
-<text class="t-title" x="760" y="84" text-anchor="middle">Rotary encoder EC11</text>
-<text class="t-pin" x="760" y="108" text-anchor="middle">A → 5 · B → 6</text>
-<text class="t-pin" x="760" y="128" text-anchor="middle">C (middle) → 8</text>
-<text class="t-pin" x="760" y="148" text-anchor="middle">button → 7 and 10</text>
-<text class="t-muted" x="760" y="172" text-anchor="middle">pull-ups are on the board</text>
-<path class="wire" stroke="var(--wesp)" d="M170,115 L250,115"/>
+<text class="t-title" x="760" y="84" text-anchor="middle">Encoder module KY-040</text>
+<text class="t-pin" x="760" y="108" text-anchor="middle">CLK → 5 · DT → 6</text>
+<text class="t-pin" x="760" y="128" text-anchor="middle">SW → 7</text>
+<text class="t-pin" x="760" y="148" text-anchor="middle">GND → 8 · + → 9</text>
+<text class="t-muted" x="760" y="172" text-anchor="middle">pin 10: not used</text>
+<path class="wire" stroke="var(--wesp)" d="M190,115 L250,115"/>
 <path class="wire" stroke="var(--wesp)" d="M640,135 L560,135"/>
 <text class="t-muted" x="20" y="318">View from above onto the board. Pin 1 = square pad / triangle on the connector.</text>
-</svg><figcaption>Ribbon cable (max. ~30 cm) with two IDC sockets. At the lid end either a small perfboard with OLED + encoder, or solder the wires to the pins one by one.</figcaption></figure>
-<div class="tablewrap"><table><tr><th>Terminal</th><th>Signal</th><th>Connection</th><th>Wire</th></tr>
-<tr><td class="mono">J5.1 / J5.9</td><td>+3V3</td><td>OLED VCC</td><td><span class="dot" style="background:var(--w5)"></span>red</td></tr>
-<tr><td class="mono">J5.2 / 8 / 10</td><td>GND</td><td>OLED GND, encoder C, button</td><td><span class="dot" style="background:var(--wgnd)"></span>black</td></tr>
-<tr><td class="mono">J5.3 / J5.4</td><td>SDA / SCL</td><td>OLED SDA / SCL</td><td><span class="dot" style="background:var(--wesp)"></span>turquoise</td></tr>
-<tr><td class="mono">J5.5 / J5.6</td><td>ENC A / B</td><td>encoder A / B</td><td><span class="dot" style="background:var(--wesp)"></span>turquoise</td></tr>
-<tr><td class="mono">J5.7</td><td>ENC SW</td><td>encoder button</td><td><span class="dot" style="background:var(--wesp)"></span>turquoise</td></tr>
-</table></div><div class="warn"><strong>3.3 V only:</strong> a KY-040 encoder module has its own pull-ups — its "+" goes to 3.3 V (J5.1), never to 5 V.</div>
+</svg><figcaption>10-wire ribbon cable, up to about 1 m, with one IDC socket at the board end only. At the panel end, split the cable: wires 1–4 to the OLED, wires 5–9 to the KY-040, soldered straight to the module pins (heat shrink on each joint, strain relief in front of the modules). Cut off wire 10.</figcaption></figure>
+<div class="tablewrap"><table><tr><th>Terminal</th><th>Signal</th><th>Connection</th><th>Ribbon wire</th></tr>
+<tr><td class="mono">J5.1</td><td>+3V3</td><td>OLED VDD</td><td><span class="dot" style="background:#8b5a2b"></span>brown (1)</td></tr>
+<tr><td class="mono">J5.2</td><td>GND</td><td>OLED GND</td><td><span class="dot" style="background:#d62828"></span>red (2)</td></tr>
+<tr><td class="mono">J5.3</td><td>SDA0 (GPIO21)</td><td>OLED SDA</td><td><span class="dot" style="background:#f77f00"></span>orange (3)</td></tr>
+<tr><td class="mono">J5.4</td><td>SCL0 (GPIO22)</td><td>OLED SCL</td><td><span class="dot" style="background:#fcbf49"></span>yellow (4)</td></tr>
+<tr><td class="mono">J5.5</td><td>ENC A (GPIO32)</td><td>KY-040 CLK</td><td><span class="dot" style="background:#2f9e44"></span>green (5)</td></tr>
+<tr><td class="mono">J5.6</td><td>ENC B (GPIO33)</td><td>KY-040 DT</td><td><span class="dot" style="background:#1971c2"></span>blue (6)</td></tr>
+<tr><td class="mono">J5.7</td><td>ENC SW (GPIO25)</td><td>KY-040 SW</td><td><span class="dot" style="background:#7048e8"></span>violet (7)</td></tr>
+<tr><td class="mono">J5.8</td><td>GND</td><td>KY-040 GND</td><td><span class="dot" style="background:#868e96"></span>gray (8)</td></tr>
+<tr><td class="mono">J5.9</td><td>+3V3</td><td>KY-040 +</td><td><span class="dot" style="background:#f1f3f5;border:1px solid var(--line)"></span>white (9)</td></tr>
+<tr><td class="mono">J5.10</td><td>GND</td><td>not used, cut off</td><td><span class="dot" style="background:#212529"></span>black (10)</td></tr>
+</table></div><div class="note">The ribbon cable has its own colours (rainbow, wire 1 = brown). They say nothing about plus and minus: <strong>red (wire 2) is GND</strong>, plus is brown (1) and white (9). On a gray ribbon cable, wire 1 is the one marked red.</div>
+<div class="warn"><strong>3.3 V only:</strong> the KY-040 "+" goes to J5.9 (3.3 V), never to 5 V — the A/B pull-ups on the module would put 5 V on the ESP32 inputs. The board has the pull-ups for A, B and the button (R32–R34); there are none for SDA/SCL, those come from the OLED module.</div>
 <div class="checktitle">✓ Check before you carry on</div>
 <ul class="check">
-<li><input type="checkbox" id="c70"><label for="c70">After power-up the OLED shows "ESP32 THC" and then the main screen</label></li>
-<li><input type="checkbox" id="c71"><label for="c71">Turning changes the target voltage in 0.5 V steps (wrong direction: swap A and B)</label></li>
-<li><input type="checkbox" id="c72"><label for="c72">A short press opens the settings menu</label></li>
+<li><input type="checkbox" id="c70"><label for="c70">After power-up the OLED briefly shows the start screen ("THC", "Plasma height control", "ESP32 / Powermax 45"; in German "Plasma-Hoehenregelung") and then the main screen</label></li>
+<li><input type="checkbox" id="c71"><label for="c71">Turning changes the target voltage in 0.5 V steps (wrong direction: swap CLK and DT)</label></li>
+<li><input type="checkbox" id="c72"><label for="c72">A short press opens the settings menu (only while the THC is OFF / AUS)</label></li>
 </ul>
 </section>
 
@@ -609,14 +615,14 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 <tr><td class="mono">W19</td><td>X5.3 / X5.4</td><td>CPC 12 / CPC 14 (arc transfer)</td><td><span class="dot" style="background:var(--warc)"></span>Hypertherm red/black</td></tr>
 <tr><td class="mono">W20</td><td>E-stop NC contact</td><td>in series in the line CPC 3 → X5.1 (twisted)</td><td><span class="dot" style="background:var(--wtorch)"></span>brown</td></tr>
 <tr><td class="mono">W21</td><td>X7.1 / X7.2</td><td>CPC 6 (+) / CPC 5 (−), shielded</td><td><span class="dot" style="background:var(--wiso)"></span>white / black</td></tr>
-<tr><td class="mono">W22</td><td>J5</td><td>control panel (ribbon, 10-pin)</td><td>grey</td></tr>
+<tr><td class="mono">W22</td><td>J5</td><td>control panel (10-wire ribbon, up to about 1 m, see station 7)</td><td>rainbow or gray ribbon</td></tr>
 </table></div>
 <div class="note">The full schematic of the board comes as <span class="pill">pcb/THC_schematic.pdf</span>; assembling and testing the board are covered in <span class="pill">pcb/README.md</span>.</div>
 </section>
 <section class="station" id="enclosure">
 <h2>Enclosure and cable routing</h2>
 <p class="goal">In on the left what goes to the control cabinet; in on the right what comes from the plasma cutter — exactly the way the terminals sit on the board.</p>
-<figure><svg viewBox="0 0 900 470" role="img" aria-label="Enclosure top view: board in the middle, cable glands on the left for power supply, Corgi and Z driver, on the right for the CPC cable and measurement line; control panel in the lid">
+<figure><svg viewBox="0 0 900 470" role="img" aria-label="Enclosure top view: board in the middle, cable glands on the left for power supply, Corgi and Z driver, on the right for the CPC cable and measurement line; control panel connected to J5">
 <text class="t-title" x="40" y="30">Top view (lid off) · enclosure inside ≥ 155 × 105 mm</text>
 <rect class="box" x="120" y="50" width="600" height="400" rx="14" stroke-width="2.6"/>
 <rect class="boxsoft" x="170" y="100" width="480" height="300" rx="8"/>
@@ -642,7 +648,7 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 <text class="t-muted" x="742" y="194">start, transfer, E-stop</text>
 <circle cx="680" cy="430" r="7" fill="var(--muted)"/>
 <text class="t-pin" x="668" y="434" text-anchor="end">PE stud: enclosure to protective earth</text>
-<text class="t-muted" x="140" y="434">Control panel in the lid, ribbon to J5 (bottom middle)</text>
+<text class="t-muted" x="140" y="434">Control panel (lid or own enclosure): ribbon to J5, bottom middle</text>
 </svg>
 <figcaption>All cables through brass glands with strain relief. The shielded measurement line gets its own gland, as far as possible from the control cables; its shield is <em>not</em> connected at the enclosure (plasma side only).</figcaption>
 </figure>
@@ -652,10 +658,10 @@ figure img{max-width:100%; height:auto; display:block; margin:0 auto; border-rad
 <h2>Common faults — and how to spot them</h2>
 <div class="tablewrap"><table><tr><th>Symptom</th><th>Probable cause</th></tr>
 <tr><td class="mono">Z moves in the wrong direction with the THC active</td><td>Invert <code>DIR_UP_LEVEL</code> in <code>thc_config.h</code> (direction test from the build guide, <span class="pill">BUILD_GUIDE.md</span>)</td></tr>
-<tr><td class="mono">Z stutters/loses steps already in state AUS (off)</td><td>FluidNC step inverted (<code>:low</code>)? Cable X4 swapped? Driver minus on X4.3?</td></tr>
+<tr><td class="mono">Z stutters/loses steps already in state OFF (AUS)</td><td>FluidNC step inverted (<code>:low</code>)? Cable X4 swapped? Driver minus on X4.3?</td></tr>
 <tr><td class="mono">OLED stays black</td><td>Ribbon cable reversed (pin 1!), SDA/SCL swapped, OLED on 5 V instead of 3.3 V</td></tr>
 <tr><td class="mono">Display shows <span class="pill">ADC!</span></td><td>ADS1115 module plugged in the wrong way round (VDD on the right!), pin order of the module differs, 3.3 V missing at J4 pin 1 ↔ 2</td></tr>
-<tr><td class="mono">Display shows <span class="pill">MUX!</span> / LED blinks fast</td><td>The switch did not change over as commanded: 74ACT157 (U2) missing or the wrong way round, check R12/R14. Then press the rotary knob for 2 s; on "Z neu ref.!" (re-home Z) home the Z axis again</td></tr>
+<tr><td class="mono">Display shows <span class="pill">MUX FAULT</span> (MUX-FEHLER) / LED blinks fast</td><td>The switch did not change over as commanded: 74ACT157 (U2) missing or the wrong way round, check R12/R14. Then hold the rotary knob for 2 s ("Hold button 2 s", German "Taste 2 s halten"). If it said "MUX FAULT: REHOME Z" (German "MUX-FEHLER: Z NEU REF"), the Z position is off: home the Z axis again</td></tr>
 <tr><td class="mono">Voltage reading jumps wildly</td><td>Measurement line not shielded / shield connected at both ends / routed parallel to motor cables</td></tr>
 <tr><td class="mono">FluidNC fires but never starts moving (alarm)</td><td>Arc OK: X3.5/X3.6 swapped, <code>arc_ok_pin</code> without <code>:low</code>, CPC 12/14 not on X5.3/X5.4</td></tr>
 <tr><td class="mono">Torch does not fire on M3</td><td>Red LED dark: X3.3/X3.4 swapped, Corgi output inverted or too weak. Red LED on: E-stop NC contact open or line CPC 3/4 broken</td></tr>

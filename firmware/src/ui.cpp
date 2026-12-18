@@ -4,6 +4,7 @@
 //   Turn           -> target voltage in 0.5 V steps
 //   Short press    -> settings menu (turn = value, press = next item)
 //   End of menu    -> settings are saved to NVS
+//   Last menu item -> language (Sprache/Language), applied at the end of the menu
 //
 // NVS is only written in state AUS (off): a flash write stalls the
 // cache of both cores and would disturb the control loop during a cut.
@@ -18,6 +19,7 @@
 #include "arc_sensor.h"
 #include "step_engine.h"
 #include "ui_draw.h"
+#include "texts.h"
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
@@ -59,25 +61,27 @@ static int encDelta() {
 // ---- Menu ----
 // The menu edits a copy (sEdit); it is only applied at the end of the menu.
 // It can only be opened while the THC is off.
-struct MenuItem { const char* name; const char* unit; float* val; float step; float lo; float hi; };
+struct MenuItem { Txt::Id name; const char* unit; float* val; float step; float lo; float hi; };
 static ThcSettings sEdit;
 static float sPierceF = 0;  // pierceDelayMs, editable as float
+static float sLangF = 0;    // lang, editable as float (0 = de, 1 = en)
 static bool  sLongDone = false;
 static MenuItem sMenu[] = {
-  {"Totband",       "V",      &sEdit.deadbandVolts, 0.1f,  0.2f,  10.0f},
-  {"Gain",          "mm/s/V", &sEdit.gain,          0.05f, 0.05f, 2.0f},
-  {"Vmax",          "mm/s",   &sEdit.maxSpeed,      0.5f,  1.0f,  50.0f},
-  {"Beschleunigung","mm/s2",  &sEdit.accel,         10.0f, 50.0f, 2000.0f},
-  {"Z-Eilgang",     "mm/s",   &sEdit.zRapid,        1.0f,  5.0f,  100.0f},
-  {"Steps/mm Z",    "",       &sEdit.stepsPerMm,    10.0f, 10.0f, 6400.0f},
-  {"Max. hoch",     "mm",     &sEdit.maxOffsetMm,   0.5f,  1.0f,  30.0f},
-  {"Max. runter",   "mm",     &sEdit.maxDownMm,     0.5f,  0.5f,  10.0f},
-  {"Pierce-Zeit",   "ms",     &sPierceF,            50.0f, 0.0f,  5000.0f},
-  {"V-Skalierung",  "V/V",    &sEdit.voltScale,     0.5f,  10.0f, 300.0f},
-  {"V-Offset",      "V",      &sEdit.voltOffset,    0.5f, -20.0f, 20.0f},
-  {"Anti-Dive",     "V/s",    &sEdit.antiDiveDvDt,  5.0f,  5.0f,  500.0f},
-  {"Steps/mm XY",   "",       &sEdit.stepsPerMmXY,  10.0f, 0.0f,  6400.0f},
-  {"Ecke",          "%",      &sEdit.cornerPct,     5.0f,  0.0f,  100.0f},
+  {Txt::M_DEADBAND, "V",      &sEdit.deadbandVolts, 0.1f,  0.2f,  10.0f},
+  {Txt::M_GAIN,     "mm/s/V", &sEdit.gain,          0.05f, 0.05f, 2.0f},
+  {Txt::M_VMAX,     "mm/s",   &sEdit.maxSpeed,      0.5f,  1.0f,  50.0f},
+  {Txt::M_ACCEL,    "mm/s2",  &sEdit.accel,         10.0f, 50.0f, 2000.0f},
+  {Txt::M_ZRAPID,   "mm/s",   &sEdit.zRapid,        1.0f,  5.0f,  100.0f},
+  {Txt::M_SPMM_Z,   "",       &sEdit.stepsPerMm,    10.0f, 10.0f, 6400.0f},
+  {Txt::M_MAX_UP,   "mm",     &sEdit.maxOffsetMm,   0.5f,  1.0f,  30.0f},
+  {Txt::M_MAX_DOWN, "mm",     &sEdit.maxDownMm,     0.5f,  0.5f,  10.0f},
+  {Txt::M_PIERCE,   "ms",     &sPierceF,            50.0f, 0.0f,  5000.0f},
+  {Txt::M_VSCALE,   "V/V",    &sEdit.voltScale,     0.5f,  10.0f, 300.0f},
+  {Txt::M_VOFFSET,  "V",      &sEdit.voltOffset,    0.5f, -20.0f, 20.0f},
+  {Txt::M_ANTIDIVE, "V/s",    &sEdit.antiDiveDvDt,  5.0f,  5.0f,  500.0f},
+  {Txt::M_SPMM_XY,  "",       &sEdit.stepsPerMmXY,  10.0f, 0.0f,  6400.0f},
+  {Txt::M_CORNER,   "%",      &sEdit.cornerPct,     5.0f,  0.0f,  100.0f},
+  {Txt::M_LANG,     "",       &sLangF,              1.0f,  0.0f,  1.0f},
 };
 static constexpr int MENU_N = sizeof(sMenu) / sizeof(sMenu[0]);
 static int  sMenuIdx = -1;   // -1 = main screen
@@ -91,7 +95,7 @@ bool begin() {
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, 400000);
   Wire.setTimeOut(20);
   uint8_t oledAddr = 0;
-  Serial.printf("I2C-Bus 0 (Display): Ruhepegel SDA=%d SCL=%d, Teilnehmer:", sdaIdle, sclIdle);
+  Serial.printf(tx(Txt::I2C_SCAN), sdaIdle, sclIdle);
   int found = 0;
   // If a line is stuck LOW, the bus is unusable: do not scan and do not
   // talk to the display (otherwise the library can hang).
@@ -103,11 +107,11 @@ bool begin() {
       if (!oledAddr && (a == 0x3C || a == 0x3D)) oledAddr = a;
     }
   }
-  Serial.println(found ? "" : " keine");
-  if (!sdaIdle || !sclIdle) Serial.println(F("FEHLER: I2C-Leitung liegt auf LOW (Kurzschluss nach GND oder Display ohne Versorgung)"));
+  Serial.println(found ? "" : tx(Txt::I2C_NONE));
+  if (!sdaIdle || !sclIdle) Serial.println(tx(Txt::I2C_STUCK));
 
   sOledOk = oledAddr && sOled.begin(SSD1306_SWITCHCAPVCC, oledAddr);
-  if (!sOledOk) Serial.println(F("FEHLER: OLED nicht gefunden (0x3C/0x3D)!"));
+  if (!sOledOk) Serial.println(tx(Txt::OLED_MISSING));
   if (sOledOk) {
     UiDraw::splash(sOled);
     sOled.display();
@@ -147,7 +151,7 @@ static void drawMain() {
 static void drawMenu() {
   const MenuItem& m = sMenu[sMenuIdx];
   UiDraw::MenuView v;
-  v.name = m.name;
+  v.name = tx(m.name);
   v.unit = m.unit;
   v.val  = *m.val;
   v.lo   = m.lo;
@@ -155,21 +159,23 @@ static void drawMenu() {
   v.decimals = m.step >= 1.0f ? 0 : (m.step >= 0.1f ? 1 : 2);
   v.idx  = sMenuIdx;
   v.n    = MENU_N;
+  v.valueText = m.val == &sLangF ? Texts::name(sLangF >= 0.5f ? Lang::EN : Lang::DE) : nullptr;
   UiDraw::menuScreen(sOled, v);
   sOled.display();
 }
 
-static void applyKinematics() {
+static void applySettings() {
   // The generator runs at Z rapid speed (passing through FluidNC moves);
   // the THC corrections themselves are limited by "Vmax" in the controller.
   float v = gSettings.zRapid > gSettings.maxSpeed ? gSettings.zRapid : gSettings.maxSpeed;
   StepEngine::setKinematics(gSettings.stepsPerMm, v, gSettings.accel);
+  Texts::setLang((Lang)gSettings.lang);
 }
 
 bool menuOpen() { return sMenuIdx >= 0; }
 
 void settingsChanged() {
-  applyKinematics();
+  applySettings();
   sSavePending = true;  // as with the menu, saving happens only once the THC is off
 }
 
@@ -200,6 +206,7 @@ void loop() {
       if (thcOff) {
         sEdit = gSettings;
         sPierceF = (float)sEdit.pierceDelayMs;
+        sLangF = (float)sEdit.lang;
         sMenuIdx = 0;
       }
     } else {
@@ -207,10 +214,11 @@ void loop() {
       if (sMenuIdx >= MENU_N) {
         sMenuIdx = -1;
         sEdit.pierceDelayMs = (uint32_t)sPierceF;
+        sEdit.lang = sLangF >= 0.5f ? (uint8_t)Lang::EN : (uint8_t)Lang::DE;
         sEdit.targetVolts = gSettings.targetVolts;   // target value is set separately on the main screen
         sEdit.clampAll();
         gSettings = sEdit;
-        applyKinematics();
+        applySettings();
         sSavePending = true;
       }
     }

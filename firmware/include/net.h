@@ -5,9 +5,9 @@
 // control loop runs on core 1. The THC controls without WiFi just as before.
 //
 // Credentials are stored in NVS (namespace "wifi"). Set them up via the serial
-// console (115200 baud):
+// console (115200 baud, commands in console.h):
 //   wifi <name> <password>        or  wifi "name with spaces" <password>
-//   wifi aus                      delete credentials, WiFi off
+//   wifi off (or: wifi aus)       delete credentials, WiFi off
 //   wifi                          show status
 // New credentials take effect after a restart; the THC only restarts when it is off.
 // ============================================================
@@ -22,6 +22,8 @@ constexpr uint32_t STATUS_PERIOD_MS = 100;
 
 void begin();                         // in setup(); without credentials WiFi stays off
 void service();                       // from loop() (core 1): apply settings
-void serialCommand(const char* line); // line from the serial console
+void printStatus();                   // serial: "wifi"
+// serial: store credentials (empty ssid = delete) and restart; refused unless the THC is off
+void storeCredentials(const char* ssid, const char* pass);
 
 }  // namespace Net

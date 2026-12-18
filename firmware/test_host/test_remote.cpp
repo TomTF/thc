@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include "remote.h"
+#include "texts.h"
 
 SerialMock Serial;
 uint32_t millis() { return 0; }
@@ -23,6 +24,7 @@ static int failures = 0, checks = 0;
 int main() {
   using namespace Remote;
   Message m;
+  Texts::setLang(Lang::DE);
 
   CHECK(parse("{\"cmd\":\"set\",\"id\":8,\"targetVolts\":128.5}", m), "read flat object");
   CHECK(m.n == 3 && m.get("targetVolts") && m.get("targetVolts")->num == 128.5f, "number read");
@@ -64,6 +66,31 @@ int main() {
   CHECK(n > 0 && n < (int)sizeof buf && parse(buf, m) && m.get("targetVolts")->num == 131.0f, "settings readable: %s", buf);
   n = formatSettings(buf, sizeof buf, 9, s, "THC ist nicht aus");
   CHECK(parse(buf, m) && m.get("ok")->num == 0 && !strcmp(m.get("error")->str, "THC ist nicht aus"), "error reply");
+
+  // ---- Language ----
+  parse("{\"cmd\":\"set\",\"id\":4,\"gain\":9}", m);
+  CHECK(!applySet(s, m, err) && !strcmp(err, "Wert außerhalb des zulässigen Bereichs"), "German error text: %s", err);
+  Texts::setLang(Lang::EN);
+  CHECK(!applySet(s, m, err) && !strcmp(err, "value outside the allowed range"), "English error text: %s", err);
+  parse("{\"cmd\":\"set\",\"stepsPerMm\":800}", m);
+  CHECK(!applySet(s, m, err) && !strcmp(err, "unknown or locked setting"), "English error text: %s", err);
+
+  s.lang = (uint8_t)Lang::EN;
+  parse("{\"cmd\":\"set\",\"id\":5,\"lang\":\"de\"}", m);
+  CHECK(applySet(s, m, err) && s.lang == (uint8_t)Lang::DE, "lang de over the network");
+  parse("{\"cmd\":\"set\",\"id\":6,\"lang\":\"EN\",\"targetVolts\":125}", m);
+  CHECK(applySet(s, m, err) && s.lang == (uint8_t)Lang::EN && s.targetVolts == 125.0f, "lang en together with a value");
+  before = s;
+  parse("{\"cmd\":\"set\",\"lang\":\"fr\",\"targetVolts\":126}", m);
+  CHECK(!applySet(s, m, err) && !strcmp(err, "unknown language (de or en)") && s.targetVolts == before.targetVolts,
+        "unknown language rejected, nothing applied");
+  parse("{\"cmd\":\"set\",\"lang\":1}", m);
+  CHECK(!applySet(s, m, err), "lang as a number rejected");
+
+  n = formatSettings(buf, sizeof buf, 10, s, nullptr);
+  CHECK(n > 0 && n < (int)sizeof buf && parse(buf, m) && m.get("lang") && !strcmp(m.get("lang")->str, "en") &&
+        m.get("targetVolts") && m.get("cornerPct") && m.get("voltScale"), "settings reply with lang: %s", buf);
+  Texts::setLang(Lang::DE);
 
   printf("Remote access: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;

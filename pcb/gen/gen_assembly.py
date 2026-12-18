@@ -257,7 +257,7 @@ STEPS = [
                "Strain relief with a cable tie or a printed clamp right in front of the modules. Otherwise the thin strands break at the solder joint.",
                "Careful, the wire colours say nothing about plus and minus: red (wire 2) is GND, plus is brown (wire 1) and white (wire 9).",
                "Before plugging it in for the first time, measure with the ESP32 fitted: J5 pin 1 to pin 2 = 3.3 V.",
-               "Test: the OLED shows “ESP32 THC”. Every detent of the knob changes the target voltage by 0.5 V. A short press opens the menu (only while the THC is off).",
+               "Test: the OLED briefly shows the start screen (“THC”, “Plasma height control”), then the main screen. Every detent of the knob changes the target voltage by 0.5 V. A short press opens the menu (only while the THC is off).",
                "If the display stays dark: SDA and SCL swapped? Otherwise add 2× 4.7 kΩ directly at the OLED, from VDD to SCL and from VDD to SDA.",
                "If the picture is shifted or garbled, the SSD1309 does not get along with the SSD1306 library. Then the firmware is switched to U8g2."]),
 ]

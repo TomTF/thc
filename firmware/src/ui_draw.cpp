@@ -9,8 +9,11 @@
 //   │(─────────┃▬▬▬▬──────────────)│  deviation IST−SOLL (actual−target, ±10 V), deadband marks
 //   │▲ +1.25 mm           1850 mm/s│  Z offset, XY speed
 //   └──────────────────────────────┘
+//  Drawn here in German; in English SOLL/IST read "SET V"/"ARC V".
+//  All texts come from texts.h; their width limits are noted there.
 // ============================================================
 #include "ui_draw.h"
+#include "texts.h"
 #include <Adafruit_GFX.h>
 #include <Fonts/FreeSansBold12pt7b.h>
 #include <Fonts/FreeSansBold18pt7b.h>
@@ -79,7 +82,7 @@ void splash(Adafruit_GFX& g) {
   g.print("THC");
   g.setFont(nullptr);
   g.drawFastHLine(14, 35, 100, ON);
-  smallCenter(g, 41, "Plasma-Hoehenregelung");
+  smallCenter(g, 41, tx(Txt::SPLASH_LINE));
   smallCenter(g, 53, "ESP32 / Powermax 45");
 }
 
@@ -98,9 +101,9 @@ void mainScreen(Adafruit_GFX& g, const MainView& v) {
   if (v.savePending) g.fillCircle(xEn - 6, 5, 2, ON);     // dot: will be saved
 
   // Labels
-  small(g, 0, 15, "SOLL");
-  small(g, 67, 15, "IST");
-  if (!v.adcOk && v.blink) small(g, 67 + smallW("IST") + 6, 15, "ADC!");
+  small(g, 0, 15, tx(Txt::LBL_TARGET));
+  small(g, 67, 15, tx(Txt::LBL_ACTUAL));
+  if (!v.adcOk && v.blink) small(g, 67 + smallW(tx(Txt::LBL_ACTUAL)) + 6, 15, "ADC!");
   dottedV(g, 63, 15, 41);
 
   // Target value (inverted while the knob is being turned)
@@ -120,8 +123,8 @@ void mainScreen(Adafruit_GFX& g, const MainView& v) {
   if (v.muxFault) {
     // Latched fault: replaces bar and footer
     g.fillRoundRect(0, 44, W, 20, 3, ON);
-    smallCenter(g, 46, v.lostMm != 0.0f ? "MUX-FEHLER: Z NEU REF" : "MUX-FEHLER", OFF);
-    smallCenter(g, 55, "Taste 2 s halten", OFF);
+    smallCenter(g, 46, tx(v.lostMm != 0.0f ? Txt::MUX_FAULT_REREF : Txt::MUX_FAULT), OFF);
+    smallCenter(g, 55, tx(Txt::HOLD_BUTTON), OFF);
     return;
   }
 
@@ -165,12 +168,18 @@ void menuScreen(Adafruit_GFX& g, const MenuView& v) {
 
   // Header
   g.fillRoundRect(0, 0, W, 11, 3, ON);
-  small(g, 4, 2, "EINSTELLUNGEN", OFF);
+  small(g, 4, 2, tx(Txt::MENU_TITLE), OFF);
   snprintf(buf, sizeof buf, "%d/%d", v.idx + 1, v.n);
   small(g, W - 4 - smallW(buf), 2, buf, OFF);
 
   // Name, value with unit
   smallCenter(g, 16, v.name);
+  if (v.valueText) {
+    // Choice shown as a word (language): no unit, no range bar
+    big(g, (W - bigW(g, v.valueText)) / 2, 45, v.valueText);
+    smallCenter(g, 56, tx(v.idx >= v.n - 1 ? Txt::MENU_SAVE : Txt::MENU_NEXT));
+    return;
+  }
   snprintf(buf, sizeof buf, "%.*f", v.decimals, v.val);
   int16_t wv = bigW(g, buf);
   int16_t wu = v.unit[0] ? smallW(v.unit) + 4 : 0;
@@ -187,7 +196,7 @@ void menuScreen(Adafruit_GFX& g, const MenuView& v) {
   if (fw > 0) g.fillRect(16, 49, fw, 1, ON);
   g.fillRect(14 + 2 + fw - 1, 46, 3, 7, ON);   // slider
 
-  smallCenter(g, 56, v.idx >= v.n - 1 ? "Druecken: speichern" : "Druecken: weiter");
+  smallCenter(g, 56, tx(v.idx >= v.n - 1 ? Txt::MENU_SAVE : Txt::MENU_NEXT));
 }
 
 }  // namespace UiDraw
