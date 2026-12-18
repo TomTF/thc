@@ -1,0 +1,76 @@
+# ============================================================
+# FluidNC-Konfigurations-AUSSCHNITT für Plasma + externen THC
+# (in die bestehende Corgi-Konfiguration einfügen/zusammenführen)
+#
+# WICHTIG: Die gpio-Nummern unten sind PLATZHALTER — trage die
+# Pins aus deiner vorhandenen Corgi-YAML ein! Auf dem Corgi sind
+# die I/O-Pins bereits auf Klemmen geführt; welche ESP32-GPIOs
+# dahinterliegen, steht in der mitgelieferten Corgi-Beispiel-
+# konfiguration (wiki.fluidnc.com -> Corgi).
+#
+# Corgi-Ausgänge sind 5-V-Logikausgänge (keine MOSFETs).
+# Verdrahtung zur THC-Platine Rev A:
+#   enable_pin (Torch)  -> X3.3 TRCH+   | Corgi GND -> X3.4 TRCH-
+#   digital0 (THC-EN)   -> X3.1 EN+     | Corgi GND -> X3.2 EN-
+#   arc_ok_pin (Eingang)<- X3.5 AOK-C   | Corgi GND <- X3.6 AOK-E
+#   Z-STEP / Z-DIR      -> X2.1 / X2.2  (zusätzlich X-/Y-STEP -> X2.3 / X2.4)
+# ============================================================
+
+# --- Plasma-"Spindel" (FluidNC-Typ "PlasmaSpindle", im Quellcode als
+# "Experimental" markiert — Version deiner Firmware prüfen!).
+# M3 startet den Brenner, M5 stoppt ihn. FluidNC wartet nach M3 bis
+# Arc-OK kommt (max. arc_wait_ms, erlaubt 0..3000), sonst Alarm.
+# Fällt Arc-OK WÄHREND des Schnitts weg, löst FluidNC selbst einen
+# Alarm aus (AbortCycle). Ist Arc-OK schon VOR M3 aktiv -> Alarm.
+PlasmaSpindle:
+  enable_pin: gpio.XX            # Torch-Start (aktiv HIGH! Der PhotoMOS auf der THC-Platine schaltet nur bei HIGH;
+                                 # Not-Aus-Öffner liegt extern in der Leitung CPC 3)
+  arc_ok_pin: gpio.XX:low        # Arc-OK über Optokoppler (Kollektor zieht auf GND = aktiv);
+                                 # ":pu" nur ergänzen, wenn der Corgi-Eingang keinen eigenen Pullup hat
+  arc_wait_ms: 1500              # max. Wartezeit auf Zündung
+  tool_num: 0
+  speed_map: 0=0% 1=100%
+  off_on_alarm: true             # Brenner AUS bei jedem Alarm (Key im Beispiel der Quelle, bitte prüfen)
+
+# --- User-Output 0 = THC-Enable-Leitung zum ESP32-THC
+# G-Code:  M62 P0 = THC EIN (synchron mit Bewegung)
+#          M63 P0 = THC AUS  -> THC friert die Höhe ein (HOLD), kein Rückzug im Schnitt
+user_outputs:
+  digital0_pin: gpio.XX          # -> X3.1 EN+ am THC
+  digital0_name: THC_Enable
+
+# --- Step-Pulse: Ruhepegel LOW (aktiv HIGH) ist Pflicht für die Mux-
+# Umschaltung ohne Störflanke. In den Achsen also KEIN ":low" am step_pin.
+
+# ------------------------------------------------------------
+# Beispiel-G-Code, wie ihn der CAM-Postprozessor erzeugen soll:
+# ------------------------------------------------------------
+#   G21 G90
+#   G0 X10 Y10          ; Anfahrt
+#   G38.2 Z-30 F300     ; Blech antasten (Floating-Head / Ohmik)
+#   G92 Z0              ; Nullpunkt (ggf. Schalterversatz verrechnen)
+#   G0 Z3.8             ; Zuendhoehe (Pierce Height, lt. Cut-Chart)
+#   M3 S1000            ; Brenner EIN -> FluidNC wartet auf Arc-OK
+#   G4 P0.5             ; Pierce Delay (lt. Cut-Chart)
+#   G1 Z1.5 F1000       ; auf Schnitthoehe absenken
+#   M62 P0              ; >>> THC AKTIVIEREN <<<
+#   G1 X100 Y10 F2540   ; ... Schnittkontur ...
+#   M63 P0              ; >>> THC einfrieren (z. B. vor Ecken/kleinen Radien) <<<
+#   G1 ...              ; ... Ecke mit eingefrorener Höhe ...
+#   M62 P0              ; >>> THC wieder freigeben <<<
+#   ...
+#   M63 P0              ; THC AUS
+#   M5                  ; Brenner AUS
+#   G0 Z15              ; Freifahrt — der THC verrechnet hier seinen Offset
+# ------------------------------------------------------------
+# Hinweise:
+#  - M62/M63 sind mit der Bewegung synchronisiert (werden im
+#    Bahnpuffer ausgefuehrt), M64/M65 waeren sofort.
+#  - Der THC selbst wartet zusaetzlich auf Arc-OK + Pierce-Delay,
+#    ein zu fruehes M62 ist also unkritisch.
+#  - M63 im Schnitt ist sicher: Die Höhe wird eingefroren, NICHT
+#    zurückgefahren. Erst nach "Bogen aus" baut der THC seinen
+#    Offset ab — nach oben sofort, nach unten nie aktiv, sondern
+#    durch Verkürzen der nächsten Z-Aufwärtsbewegung (G0 Z15).
+#    Nach M5 deshalb IMMER eine Z-Freifahrt nach oben programmieren.
+#  - Fuer Lochschnitte/kleine Konturen (< ca. 32 mm) THC AUS lassen.

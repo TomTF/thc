@@ -1,0 +1,466 @@
+<title>THC-Bestückungsplan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: Werkbank — links die Platine auf der Lötmatte (bleibt stehen), rechts der aktuelle Arbeitsschritt mit Teileliste */
+:root{
+  --gnd:#3a3f44; --wire-edge:#5b625e; --sw-shroud:#d6dbd8; --sw-cavity:#b9c0bc; --sw-mod:#e8ecea;
+  --bg:#eef1ef; --surface:#ffffff; --fg:#17201b; --muted:#5a6760; --line:#d3dad6;
+  --accent:#c98a00; --accent-soft:#fff3d1; --ok:#1f8a4c; --warn:#b4231b;
+  --mat:#1c232b; --mat-line:#2a333d;
+  --f-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111614; --surface:#18201c; --fg:#e4ebe7; --muted:#97a49d; --line:#2b3530;
+  --accent:#f0b429; --accent-soft:#3a2f12; --ok:#4cc483; --warn:#ff6b61; color-scheme:dark;
+  --gnd:#c9cfcc; --wire-edge:#8d9590; --sw-shroud:#2c3531; --sw-cavity:#1d2420; --sw-mod:#222b27}}
+:root[data-theme="dark"]{
+  --bg:#111614; --surface:#18201c; --fg:#e4ebe7; --muted:#97a49d; --line:#2b3530;
+  --accent:#f0b429; --accent-soft:#3a2f12; --ok:#4cc483; --warn:#ff6b61; color-scheme:dark;
+  --gnd:#c9cfcc; --wire-edge:#8d9590; --sw-shroud:#2c3531; --sw-cavity:#1d2420; --sw-mod:#222b27}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1500px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:16px}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.2vw,36px);line-height:1.1;margin:0;letter-spacing:.01em;text-wrap:balance}
+.lead{margin:4px 0 0;color:var(--muted);max-width:68ch}
+.progress{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+.bar{width:160px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.boardcol{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (max-width:980px){.boardcol{position:static}}
+.mat{background:var(--mat);border-radius:10px;padding:10px;box-shadow:inset 0 0 0 1px var(--mat-line)}
+.mat svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.boardbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:var(--fg)}
+.sel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-height:64px}
+.sel b{font-family:var(--f-mono)}
+.sel .sv{color:var(--muted)}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.steps button{font:600 14px/1 var(--f-mono);min-width:38px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;position:relative}
+.steps button[aria-current="step"]{background:var(--accent);border-color:var(--accent);color:#1a1300}
+.steps button.done::after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.steps button:focus-visible,.nav button:focus-visible,.row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.eyebrow{font:600 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h2{font-family:var(--f-display);font-weight:700;font-size:26px;line-height:1.15;margin:6px 0 10px;text-wrap:balance}
+ul.tips{margin:0 0 14px;padding-left:18px;display:grid;gap:4px}
+ul.tips li::marker{color:var(--accent)}
+.rows{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:22px 58px minmax(0,1fr);gap:4px 10px;align-items:start;padding:9px 10px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+.row:hover{background:var(--accent-soft)}
+.row.cur{border-color:var(--accent);background:var(--accent-soft)}
+.row input{margin:3px 0 0;width:17px;height:17px;accent-color:var(--ok);cursor:pointer}
+.row .ref{font:700 14px/1.4 var(--f-mono)}
+.row .val{font-weight:600}
+.row .hint{grid-column:2/4;color:var(--muted);font-size:14px}
+.row.checked .ref,.row.checked .val{text-decoration:line-through;text-decoration-color:var(--ok)}
+.row .rb{grid-column:2/4;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--muted)}
+.tbl{overflow-x:auto;margin:6px 0 16px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+td:first-child{white-space:nowrap}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font:600 12px/1.2 var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+td.refs{font-family:var(--f-mono);font-size:12.5px}
+.names{font-size:12.5px;color:var(--muted)}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.nav button{font:600 14px/1 var(--f-body);padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.nav button:disabled{opacity:.4;cursor:default}
+.note{margin-top:14px;font-size:13px;color:var(--muted)}
+.wire{margin:4px 0 16px}
+.wscroll{overflow-x:auto}
+.wscroll svg{display:block;width:100%;min-width:420px;height:auto}
+.wire figcaption{font-size:13px;color:var(--muted);margin-top:6px}
+.wt{font:700 14px var(--f-display);fill:var(--fg)}
+.ws{font:500 12px var(--f-body);fill:var(--muted)}
+.wn{font:700 10px var(--f-mono);fill:#1a1300}
+.wn2{font:700 12px var(--f-mono);fill:var(--fg)}
+.wc{font:600 12px var(--f-body);fill:var(--fg)}
+.wp{font:700 12px var(--f-mono);fill:var(--fg)}
+svg text{font-family:var(--f-body)}
+.part{cursor:pointer}
+@keyframes pulse{0%,100%{stroke-opacity:1}50%{stroke-opacity:.35}}
+.selring{animation:pulse 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.selring{animation:none}.bar i{transition:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>THC-Bestückungsplan</h1>
+      <p class="lead">Platine Rev A, Ansicht von oben: Klemmen für Corgi und Z-Treiber links, 24-V-Einspeisung oben, Plasmaseite rechts. Schritt für Schritt von den flachen zu den hohen Bauteilen. Eckiges Pad = Pin 1 bzw. Plus.</p>
+    </div>
+    <div class="progress"><span id="progtxt">0 von 0 erledigt</span><span class="bar"><i id="progbar"></i></span></div>
+  </header>
+
+  <div class="grid">
+    <div class="boardcol">
+      <div class="mat"><svg id="board" viewBox="-3 -3 156 106" role="img" aria-label="Platinenansicht mit Bauteilen"></svg></div>
+      <div class="boardbar">
+        <div class="legend">
+          <span><i class="sw" style="background:#ffd23f"></i>dieser Schritt</span>
+          <span><i class="sw" style="background:#2b8a57"></i>schon bestückt</span>
+          <span><i class="sw" style="background:transparent;border:1px dashed #9aa6a0"></i>kommt später</span>
+        </div>
+        <div class="legend"><label class="tog"><input type="checkbox" id="labels" checked> Bezeichnungen</label><label class="tog"><input type="checkbox" id="showall"> alles bestückt zeigen</label></div>
+      </div>
+      <div class="sel" id="selbox" aria-live="polite"><span class="sv">Auf ein Bauteil tippen, um Wert und Einbaurichtung zu sehen.</span></div>
+    </div>
+
+    <div>
+      <nav class="steps" id="steps" aria-label="Bestückungsschritte"></nav>
+      <section class="card" id="stepcard"></section>
+    </div>
+  </div>
+</div>
+
+<script>
+const D = /*__DATA__*/null;
+const NS = "http://www.w3.org/2000/svg";
+const RC = {schwarz:"#1b1b1b",braun:"#7b4a22",rot:"#d4362f",orange:"#f08a24",gelb:"#f3d02b","grün":"#2f9e50",blau:"#2f6fd6",violett:"#8a4fc6",grau:"#8d8d8d","weiß":"#f5f5f5",gold:"#c9a227",silber:"#c3c9cf"};
+const C = {mask:"#1f6b45", maskEdge:"#174f33", pad:"#cdd2d6", hole:"#1c232b", silk:"#f2f5f3", hi:"#ffd23f"};
+
+const stepOf = {};
+D.steps.forEach((s,i)=>s.refs.forEach(r=>stepOf[r]=i));
+const allRefs = D.steps.flatMap(s=>s.refs);
+let cur = 0, selRef = null, showAll = false, showLabels = true;
+let done = {};
+try{ done = JSON.parse(localStorage.getItem("thc-best-done")||"{}") || {}; }catch(e){ done = {}; }
+try{ const s = parseInt(localStorage.getItem("thc-best-step")); if(s>=0 && s<D.steps.length) cur = s; }catch(e){}
+
+function el(tag, attrs, parent){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function partInfo(r){ return D.parts[r] || D.modules[r] || D.extra[r]; }
+const FINAL = D.steps.findIndex(s=>s.id==="final");
+
+// ---------------------------------------------------------------- Zeichnen
+function axis(p){ // zwei Pads -> Mitte, Winkel; Leserichtung links->rechts bzw. oben->unten
+  let a=p.pads[0], b=p.pads[1];
+  return {cx:(a.x+b.x)/2, cy:(a.y+b.y)/2, len:Math.hypot(b.x-a.x,b.y-a.y), ang:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI, a, b};
+}
+function readAxis(p){ const ax=axis(p); let a=ax.a,b=ax.b; if(a.x>b.x+0.01 || (Math.abs(a.x-b.x)<0.01 && a.y>b.y)){[a,b]=[b,a];} return {cx:ax.cx,cy:ax.cy,len:ax.len,ang:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI}; }
+function local(g,cx,cy,ang){ return el("g",{transform:`translate(${cx} ${cy}) rotate(${ang})`},g); }
+
+function drawPads(g,p){
+  for(const q of p.pads){
+    if(q.smd){ el("rect",{x:q.x-q.w/2,y:q.y-q.h/2,width:q.w,height:q.h,fill:C.pad,rx:.12},g); continue; }
+    const r=Math.min(q.w,q.h)/2;
+    if(q.sq) el("rect",{x:q.x-q.w/2,y:q.y-q.h/2,width:q.w,height:q.h,fill:C.pad,rx:.2},g);
+    else if(Math.abs(q.w-q.h)>.05) el("rect",{x:q.x-q.w/2,y:q.y-q.h/2,width:q.w,height:q.h,fill:C.pad,rx:r},g);
+    else el("circle",{cx:q.x,cy:q.y,r:r,fill:C.pad},g);
+    el("circle",{cx:q.x,cy:q.y,r:Math.min(q.w,q.h)*0.27,fill:C.hole},g);
+  }
+}
+function marker(g,x,y,t){
+  el("circle",{cx:x,cy:y,r:1.05,fill:C.hi,stroke:"#1a1300","stroke-width":.18},g);
+  const tx=el("text",{x:x,y:y+.55,"text-anchor":"middle","font-size":1.45,"font-weight":700,fill:"#1a1300"},g); tx.textContent=t;
+}
+
+function body(g,p,r){
+  const t=p.type;
+  if(t==="res"){
+    const ax=readAxis(p), L=local(g,ax.cx,ax.cy,ax.ang);
+    el("line",{x1:-ax.len/2,y1:0,x2:ax.len/2,y2:0,stroke:"#aeb4ba","stroke-width":.55},L);
+    el("rect",{x:-3.15,y:-1.25,width:6.3,height:2.5,rx:1.05,fill:"#86b6dc",stroke:"#5d8db3","stroke-width":.15},L);
+    const xs=[-2.25,-1.45,-0.65,0.15,2.05];
+    p.b5.forEach((c,i)=>el("rect",{x:xs[i],y:-1.25,width:.5,height:2.5,fill:RC[c]||"#000"},L));
+  } else if(t==="cer"){
+    const ax=readAxis(p), L=local(g,ax.cx,ax.cy,ax.ang);
+    el("rect",{x:-2.5,y:-1.25,width:5,height:2.5,rx:1.2,fill:"#d79c3a",stroke:"#9c6c1e","stroke-width":.15},L);
+    const tx=el("text",{x:0,y:.55,"text-anchor":"middle","font-size":1.5,"font-weight":600,fill:"#3a2606"},L); tx.textContent=p.val.startsWith("10n")?"103":"104";
+  } else if(t==="elko"){
+    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang), R=p.d/2;  // lokal: Pad 1 (+) bei -x
+    const id="clip"+p.ref; const cp=el("clipPath",{id},L); el("circle",{cx:0,cy:0,r:R},cp);
+    el("circle",{cx:0,cy:0,r:R,fill:"#20365a",stroke:"#0f1d33","stroke-width":.2},L);
+    el("rect",{x:R*0.42,y:-R,width:R,height:2*R,fill:"#c9d4e0","clip-path":`url(#${id})`},L);
+    const m=el("text",{x:R*0.7,y:.6,"text-anchor":"middle","font-size":1.8,"font-weight":700,fill:"#20365a",transform:`rotate(${-ax.ang} ${R*0.7} 0)`},L); m.textContent="−";
+    el("circle",{cx:0,cy:0,r:R*0.28,fill:"none",stroke:"#3a5584","stroke-width":.15},L);
+  } else if(t==="diode"){
+    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang); // Pad 1 = Kathode bei -x
+    el("line",{x1:-ax.len/2,y1:0,x2:ax.len/2,y2:0,stroke:"#aeb4ba","stroke-width":.6},L);
+    el("rect",{x:-2.6,y:-1.35,width:5.2,height:2.7,rx:.5,fill:"#1d1d1f"},L);
+    el("rect",{x:-2.2,y:-1.35,width:.8,height:2.7,fill:"#c3c9cf"},L);
+  } else if(t==="led"){
+    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang); // Pad 1 = Kathode bei -x, abgeflacht
+    el("path",{d:"M -1.2 -0.9 A 1.5 1.5 0 1 1 -1.2 0.9 Z",fill:p.col,"fill-opacity":.9,stroke:"#00000080","stroke-width":.15},L);
+    el("circle",{cx:0.2,cy:-0.35,r:.35,fill:"#ffffff",opacity:.55},L);
+  } else if(t==="dip"){
+    const xs=p.pads.map(q=>q.x), ys=p.pads.map(q=>q.y);
+    const vert=new Set(xs.map(v=>v.toFixed(2))).size===2;
+    const p1=p.pads[0];
+    let x0,y0,w,h,nx,ny;
+    if(vert){ const c=(Math.min(...xs)+Math.max(...xs))/2; x0=c-3.2; w=6.4; y0=Math.min(...ys)-1.3; h=Math.max(...ys)-Math.min(...ys)+2.6; nx=c; ny=(Math.abs(p1.y-y0)<Math.abs(p1.y-(y0+h)))?y0:y0+h; }
+    else { const c=(Math.min(...ys)+Math.max(...ys))/2; y0=c-3.2; h=6.4; x0=Math.min(...xs)-1.3; w=Math.max(...xs)-Math.min(...xs)+2.6; ny=c; nx=(Math.abs(p1.x-x0)<Math.abs(p1.x-(x0+w)))?x0:x0+w; }
+    const socket = p.ref==="U2";
+    const chipIn = socket && (showAll || cur>=FINAL);
+    if(socket){
+      el("rect",{x:x0-.4,y:y0-.4,width:w+.8,height:h+.8,rx:.5,fill:"#2a2c30",stroke:"#111","stroke-width":.15},g);
+      el("rect",{x:x0+1.5,y:y0+2,width:w-3,height:h-4,fill:"#14171a"},g);
+    }
+    if(!socket || chipIn){
+      el("rect",{x:x0,y:y0,width:w,height:h,rx:.4,fill:"#1f2124",stroke:"#000","stroke-width":.12},g);
+      el("circle",{cx:p1.x+(nx===p1.x?0:(p1.x<nx?-0:0))+(vert?(p1.x<x0+w/2?1.9:-1.9):(0)), cy:p1.y+(vert?0:(p1.y<y0+h/2?1.9:-1.9)),r:.45,fill:"#9aa0a6"},g);
+    }
+    if(!socket || chipIn) el("circle",{cx:nx,cy:ny,r:.9,fill:C.mask},g);
+    else el("rect",{x:nx-.9,y:ny-.45,width:1.8,height:.9,fill:"#14171a",transform:vert?"":`rotate(90 ${nx} ${ny})`},g);
+    if(!socket || chipIn){
+      const cx=x0+w/2, cy=y0+h/2, lab=p.val.split(" ")[0];
+      const tx=el("text",{x:cx,y:cy+.45,"text-anchor":"middle","font-size":Math.min(1.5,(vert?h:w)/lab.length*1.6),fill:"#c9ced3",transform:vert?`rotate(-90 ${cx} ${cy})`:""},g); tx.textContent=lab;
+    }
+  } else if(t==="to92"){
+    const q=p.pads[1], L=local(g,q.x,q.y,-p.rot);
+    el("path",{d:"M -1.75 1.75 L 1.75 1.75 A 2.48 2.48 0 1 0 -1.75 1.75 Z",fill:"#1f2124",stroke:"#000","stroke-width":.12},L);
+    const tx=el("text",{x:0,y:1.2,"text-anchor":"middle","font-size":.95,fill:"#c9ced3"},L); tx.textContent="2950";
+  } else if(t==="dcdc"){
+    el("rect",{x:p.bx+.35,y:p.by+.35,width:p.bw-.7,height:p.bh-.7,rx:.4,fill:p.ref==="U1"?"#202226":"#24324d",stroke:"#000","stroke-width":.15},g);
+    const tx=el("text",{x:p.bx+p.bw/2,y:p.by+p.bh/2+1.4,"text-anchor":"middle","font-size":1.5,"font-weight":600,fill:"#d6dbe0"},g); tx.textContent=p.val;
+    const p1=p.pads[0]; el("circle",{cx:p1.x,cy:p.by+p.bh-1.4,r:.5,fill:"#d6dbe0"},g);
+  } else if(t==="soic"){
+    for(const q of p.pads) el("rect",{x:q.x-(q.w*0.45),y:q.y-.22,width:q.w*0.9,height:.44,fill:"#b9bfc5"},g);
+    el("rect",{x:p.x-1.95,y:p.y-2.45,width:3.9,height:4.9,rx:.25,fill:"#1f2124",stroke:"#000","stroke-width":.1},g);
+    const p1=p.pads[0]; el("circle",{cx:p.x+(p1.x>p.x?1.15:-1.15),cy:p.y+(p1.y>p.y?1.6:-1.6),r:.35,fill:"#9aa0a6"},g);
+  } else if(t==="sock"){
+    const xs=p.pads.map(q=>q.x), ys=p.pads.map(q=>q.y);
+    const x0=Math.min(...xs)-1.27, y0=Math.min(...ys)-1.27, w=Math.max(...xs)-Math.min(...xs)+2.54, h=Math.max(...ys)-Math.min(...ys)+2.54;
+    el("rect",{x:x0,y:y0,width:w,height:h,rx:.2,fill:"#1b1c1e",stroke:"#000","stroke-width":.12},g);
+    for(const q of p.pads) el("rect",{x:q.x-.45,y:q.y-.45,width:.9,height:.9,fill:"#4a4e54"},g);
+  } else if(t==="idc"){
+    el("rect",{x:50.82,y:76.9,width:8.9,height:20.36,rx:.3,fill:"#2c2e32",stroke:"#000","stroke-width":.15},g);
+    el("rect",{x:52.02,y:78.09,width:6.5,height:17.98,fill:"#121315"},g);
+    el("rect",{x:50.6,y:85.03,width:1.45,height:4.1,fill:"#121315"},g);
+    for(const q of p.pads) el("rect",{x:q.x-.32,y:q.y-.32,width:.64,height:.64,fill:"#d8b85a"},g);
+  } else if(t==="term"){
+    const x0=p.bx+.2,y0=p.by+.2,w=p.bw-.4,h=p.bh-.4;
+    el("rect",{x:x0,y:y0,width:w,height:h,rx:.5,fill:"#2f7d4e",stroke:"#173f27","stroke-width":.18},g);
+    const s=p.side, th=2.2;
+    const strip = s==="links"?{x:x0,y:y0,width:th,height:h}: s==="rechts"?{x:x0+w-th,y:y0,width:th,height:h}: s==="oben"?{x:x0,y:y0,width:w,height:th}:{x:x0,y:y0+h-th,width:w,height:th};
+    el("rect",Object.assign({fill:"#235f3b"},strip),g);
+    for(const q of p.pads){
+      if(s==="links"||s==="rechts") el("rect",{x:strip.x+.35,y:q.y-1.5,width:th-.7,height:3,rx:.3,fill:"#0c2116"},g);
+      else el("rect",{x:q.x-1.5,y:strip.y+.35,width:3,height:th-.7,rx:.3,fill:"#0c2116"},g);
+      el("circle",{cx:q.x,cy:q.y,r:1.55,fill:"#c9ced3",stroke:"#7f868c","stroke-width":.15},g);
+      el("line",{x1:q.x-1.1,y1:q.y+1.1,x2:q.x+1.1,y2:q.y-1.1,stroke:"#5d646a","stroke-width":.35},g);
+    }
+  } else if(t==="ptc"){
+    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang);
+    el("rect",{x:-3.7,y:-1.5,width:7.4,height:3,rx:1.5,fill:"#e2b22a",stroke:"#a57d12","stroke-width":.15},L);
+  } else if(t==="hole"){
+    if(showAll || cur>=FINAL){
+      const pts=[...Array(6)].map((_,i)=>{const a=Math.PI/3*i; return `${p.x+2.9*Math.cos(a)},${p.y+2.9*Math.sin(a)}`}).join(" ");
+      el("polygon",{points:pts,fill:p.ref==="H5"?"#efe9dc":"#b9c0c6",stroke:"#6b7278","stroke-width":.15},g);
+      el("circle",{cx:p.x,cy:p.y,r:1.45,fill:p.ref==="H5"?"#d9d1bf":"#8d959c"},g);
+    }
+  }
+}
+
+function drawModule(g,m,full){
+  const w=m.x1-m.x0, h=m.y1-m.y0;
+  if(!full){
+    el("rect",{x:m.x0,y:m.y0,width:w,height:h,rx:.8,fill:"none",stroke:C.silk,"stroke-opacity":.5,"stroke-width":.25,"stroke-dasharray":"1.2 .9"},g);
+    const tx=el("text",{x:m.x0+w/2,y:m.ref==="ESP"?m.y0+h-2:m.y0+3,"text-anchor":"middle","font-size":1.9,fill:C.silk,"fill-opacity":.6},g);
+    tx.textContent=m.ref==="ESP"?"ESP32 · USB ↑":"ADS1115-Modul";
+    return;
+  }
+  if(m.ref==="ESP"){
+    el("rect",{x:m.x0,y:m.y0,width:w,height:h,rx:1,fill:"#23272e",stroke:"#000","stroke-width":.2},g);
+    el("rect",{x:m.x0+w/2-4,y:m.y0-1.2,width:8,height:5.2,rx:.6,fill:"#c3c9cf",stroke:"#7f868c","stroke-width":.15},g);
+    el("rect",{x:m.x0+5.2,y:m.y0+27.5,width:w-10.4,height:17.8,rx:.4,fill:"#c9ced3",stroke:"#8d959c","stroke-width":.15},g);
+    el("rect",{x:m.x0+5.2,y:m.y0+45.3,width:w-10.4,height:6.4,fill:"#1d3d2c"},g);
+    el("path",{d:`M ${m.x0+7} ${m.y0+50.5} h3 v-3.5 h2 v3.5 h2 v-3.5 h2 v3.5 h2 v-3.5 h2 v3.5`,fill:"none",stroke:"#d8b85a","stroke-width":.3},g);
+    const tx=el("text",{x:m.x0+w/2,y:m.y0+37.5,"text-anchor":"middle","font-size":2.2,"font-weight":600,fill:"#4a5057"},g); tx.textContent="ESP32";
+    const t2=el("text",{x:m.x0+w/2,y:m.y0+7.2,"text-anchor":"middle","font-size":1.6,fill:"#c9ced3"},g); t2.textContent="USB";
+  } else {
+    el("rect",{x:m.x0,y:m.y0,width:w,height:h,rx:1,fill:"#2a3f8f",stroke:"#14205a","stroke-width":.2},g);
+    el("rect",{x:m.x0+w/2-2.5,y:m.y0+5,width:5,height:3.2,fill:"#1f2124"},g);
+    const tx=el("text",{x:m.x0+w/2,y:m.y0+12.5,"text-anchor":"middle","font-size":1.8,"font-weight":600,fill:"#dfe5ff"},g); tx.textContent="ADS1115";
+  }
+}
+
+function bbox(r){
+  const p=partInfo(r);
+  if(D.modules[r]) return {x:p.x0,y:p.y0,w:p.x1-p.x0,h:p.y1-p.y0};
+  return {x:p.bx,y:p.by,w:p.bw,h:p.bh};
+}
+
+function render(){
+  const svg=document.getElementById("board"); svg.innerHTML="";
+  const B=D.board;
+  el("rect",{x:0,y:0,width:B.w,height:B.h,rx:1.2,fill:C.mask,stroke:C.maskEdge,"stroke-width":.4},svg);
+  for(const s of B.slots) el("rect",{x:s[0],y:s[1],width:s[2]-s[0],height:s[3]-s[1],rx:.6,fill:"#1c232b"},svg);
+  el("polyline",{points:B.iso.map(p=>p.join(",")).join(" "),fill:"none",stroke:C.silk,"stroke-width":.3,"stroke-dasharray":"1.5 1","stroke-opacity":.75},svg);
+  const it=el("text",{x:123,y:64.7,"text-anchor":"middle","font-size":1.9,"font-weight":600,fill:C.silk,"fill-opacity":.8},svg); it.textContent="ISOLIERT · Messseite";
+  const lt=el("text",{x:75,y:58,"text-anchor":"middle","font-size":2.4,"font-weight":600,fill:C.silk,"fill-opacity":.35},svg); lt.textContent="ESP32-THC  Rev A";
+
+  const layers={ghost:el("g",{},svg), done:el("g",{},svg), now:el("g",{},svg), top:el("g",{},svg)};
+  const final=FINAL;
+  const order=Object.keys(D.parts).sort((a,b)=>(D.parts[a].type==="hole")-(D.parts[b].type==="hole"));
+  const state=r=> showAll? "done" : (stepOf[r]<cur? "done" : stepOf[r]===cur? "now" : "ghost");
+
+  for(const r of order){
+    const p=D.parts[r], st=state(r);
+    const g=el("g",{class:"part","data-ref":r},layers[st==="ghost"?"ghost":st==="done"?"done":"now"]);
+    if(p.type==="hole"){
+      el("circle",{cx:p.x,cy:p.y,r:2.9,fill:C.pad},g); el("circle",{cx:p.x,cy:p.y,r:1.6,fill:"#1c232b"},g);
+      if(st!=="ghost") body(g,p,r);
+      if(r==="H5"){ const t=el("text",{x:p.x,y:p.y-3.6,"text-anchor":"middle","font-size":1.6,"font-weight":600,fill:C.silk},g); t.textContent="Nylon"; }
+      continue;
+    }
+    drawPads(g,p);
+    if(st==="ghost"){
+      el("rect",{x:p.bx,y:p.by,width:p.bw,height:p.bh,rx:.4,fill:"none",stroke:C.silk,"stroke-opacity":.28,"stroke-width":.18,"stroke-dasharray":".8 .6"},g);
+      if((r==="J2"||r==="J3")){}
+      continue;
+    }
+    body(g,p,r);
+  }
+  // Module
+  for(const r of ["ESP","ADS"]){
+    const m=D.modules[r], full= showAll || cur>=final;
+    const g=el("g",{class:"part","data-ref":r}, full?layers.now:layers.ghost);
+    drawModule(g,m,full);
+  }
+  // Rahmen, Beschriftung, Pin-1-Marker für den aktuellen Schritt
+  const curRefs = showAll? [] : D.steps[cur].refs.filter(r=>D.parts[r]||D.modules[r]).concat(D.steps[cur].focus||[]);
+  for(const r of curRefs){
+    const b=bbox(r);
+    if(r==="ESP"||r==="ADS"){ el("rect",{x:b.x-.6,y:b.y-.6,width:b.w+1.2,height:b.h+1.2,rx:1,fill:"none",stroke:C.hi,"stroke-width":.45},layers.top); continue; }
+    el("rect",{x:b.x-.3,y:b.y-.3,width:b.w+.6,height:b.h+.6,rx:.7,fill:"none",stroke:C.hi,"stroke-width":.4},layers.top);
+  }
+  for(const r of curRefs){
+    const p=D.parts[r]; if(!p) continue;
+    const mk={elko:"+",diode:"K",led:"K",dip:"1",to92:"1",dcdc:"1",soic:"1",idc:"1",term:"1"}[p.type];
+    if(mk){ const q=p.pads[0]; const off= p.type==="soic"? {x:(q.x>p.x?2.2:-2.2),y:0} : {x:0,y:0}; marker(layers.top,q.x+off.x,q.y+off.y,mk); }
+  }
+  const labelRefs = !showLabels? [] : showAll? Object.keys(D.parts).filter(r=>D.parts[r].type!=="hole") : curRefs.filter(r=>D.parts[r]);
+  for(const r of labelRefs){
+    const b=bbox(r), p=D.parts[r];
+    let x=b.x+b.w/2, y=b.y+b.h/2+.6;
+    if(p.type==="term"){ x=b.x+b.w/2; y=b.y-0.9; if(y<1.5) y=b.y+b.h+2.2; }
+    if(p.type==="sock"){ y=b.y-0.9; if(y<1.5) y=b.y+b.h+2; }
+    if(p.type==="dcdc"){ y=b.y+b.h/2-0.6; }
+    const t=el("text",{x,y,"text-anchor":"middle","font-size":showAll?1.5:1.9,"font-weight":700,fill:"#ffffff",stroke:"#000","stroke-width":.35,"paint-order":"stroke","pointer-events":"none"},layers.top);
+    t.textContent=r;
+  }
+  if(selRef){
+    const b=bbox(selRef);
+    el("rect",{class:"selring",x:b.x-.9,y:b.y-.9,width:b.w+1.8,height:b.h+1.8,rx:1,fill:"none",stroke:"#ffffff","stroke-width":.6},layers.top);
+  }
+  svg.querySelectorAll(".part").forEach(g=>g.addEventListener("click",()=>select(g.dataset.ref,true)));
+}
+
+// ---------------------------------------------------------------- Liste
+function bandChip(b){
+  const s=b.map((c,i)=>`<rect x="${[7,10.5,14,17.5,25][i]}" y="1" width="2.3" height="10" fill="${RC[c]}"/>`).join("");
+  return `<svg width="57" height="18" viewBox="0 0 38 12" aria-hidden="true" style="flex:none"><line x1="0" y1="6" x2="38" y2="6" stroke="#9aa0a6" stroke-width="1.2"/><rect x="5" y="1" width="28" height="10" rx="4" fill="#86b6dc"/>${s}</svg>`;
+}
+function bandNames(b){ return b.join(" · "); }
+
+function wiringSVG(){
+  const SIG=["+3V3","GND","SDA","SCL","ENC_A","ENC_B","ENC_SW","GND","+3V3","GND"];
+  const NAME=["braun","rot","orange","gelb","grün","blau","violett","grau","weiß","schwarz"];
+  const COL=["#8b5a2b","#d4362f","#f08a1c","#f2d02b","#2e9e4f","#2f6fd6","#8a4fc6","#9aa0a6","#ffffff","#151515"];
+  const wy=n=>46+(n-1)*27;
+  const oled=[["GND",2],["VDD",1],["SCL",4],["SDA",3]], enc=[["GND",8],["+",9],["SW",7],["DT",6],["CLK",5]];
+  const oy=i=>66+i*24, ey=i=>200+i*24;
+  const L0=232, L1=296, BX=404, BW=160;
+  const wire=(d,n)=>`<path d="${d}" fill="none" stroke="var(--wire-edge)" stroke-width="6" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${COL[n-1]}" stroke-width="4" stroke-linecap="round"/>`;
+  let s=`<figure class="wire"><div class="wscroll"><svg viewBox="0 0 568 330" role="img" aria-label="Verdrahtung J5 zu OLED und KY-040">`;
+  s+=`<text x="4" y="20" class="wt">J5 von oben</text>`;
+  s+=`<rect x="24" y="34" width="70" height="150" rx="5" fill="var(--sw-shroud)" stroke="var(--fg)" stroke-width="1"/>`;
+  s+=`<rect x="36" y="44" width="50" height="130" rx="2" fill="var(--sw-cavity)"/>`;
+  s+=`<rect x="20" y="94" width="18" height="30" fill="var(--surface)" stroke="var(--fg)" stroke-width="1"/>`;
+  s+=`<text x="0" y="140" class="ws">Nut</text>`;
+  for(let r=0;r<5;r++){ for(let c=0;c<2;c++){ const n=r*2+c+1, x=c?74:48, y=59+r*25;
+    s+= n===1? `<rect x="${x-8}" y="${y-8}" width="16" height="16" rx="2" fill="#d8b85a"/>` : `<circle cx="${x}" cy="${y}" r="8" fill="#d8b85a"/>`;
+    s+=`<text x="${x}" y="${y+4}" text-anchor="middle" class="wn">${n}</text>`; } }
+  s+=`<text x="4" y="206" class="ws">Pin 1 = eckig</text>`;
+  s+=`<text x="4" y="222" class="ws">(oben links)</text>`;
+  s+=`<text x="4" y="246" class="ws">Ader n = Pin n</text>`;
+  s+=`<text x="112" y="20" class="wt">Flachbandkabel</text>`;
+  for(let n=1;n<=10;n++){ const y=wy(n);
+    s+=`<text x="112" y="${y+4}" class="wn2">${n}</text><text x="130" y="${y+4}" class="wc">${NAME[n-1]}</text><text x="184" y="${y+4}" class="ws">${SIG[n-1]}</text>`;
+    s+=wire(`M ${L0} ${y} L ${n===10?L0+34:L1} ${y}`,n);
+  }
+  s+=`<text x="${L0+44}" y="${wy(10)+4}" class="ws">abschneiden</text>`;
+  const box=(y0,h,title,sub)=>`<rect x="${BX}" y="${y0}" width="${BW}" height="${h}" rx="6" fill="var(--sw-mod)" stroke="var(--fg)" stroke-width="1"/><text x="${BX+100}" y="${y0+h/2-2}" text-anchor="middle" class="wt">${title}</text><text x="${BX+100}" y="${y0+h/2+15}" text-anchor="middle" class="ws">${sub}</text>`;
+  s+=box(46,112,"OLED 2,42″","SSD1309 · I2C");
+  s+=box(180,136,"KY-040","Drehencoder");
+  const link=(n,y,label)=>{ const y0=wy(n);
+    return wire(`M ${L1} ${y0} C ${L1+58} ${y0}, ${BX-58} ${y}, ${BX} ${y}`,n)+`<circle cx="${BX}" cy="${y}" r="5" fill="#d8b85a" stroke="var(--fg)" stroke-width=".8"/><text x="${BX+12}" y="${y+4}" class="wp">${label}</text>`; };
+  oled.forEach(([l,n],i)=>s+=link(n,oy(i),l));
+  enc.forEach(([l,n],i)=>s+=link(n,ey(i),l));
+  s+=`</svg></div><figcaption>Aderfarben wie beim Regenbogen-Flachbandkabel (Farbcode wie bei Widerständen: 1 braun … 9 weiß, 10 schwarz). <b>Die Farben sagen nichts über Plus und Minus:</b> Rot ist GND, Plus sind Braun und Weiß. Die Pinnamen stehen auf den Modulen; die Reihenfolge der Pins am Modul ist hier von oben nach unten gezeichnet.</figcaption></figure>`;
+  return s;
+}
+
+function renderSteps(){
+  const nav=document.getElementById("steps"); nav.innerHTML="";
+  D.steps.forEach((s,i)=>{
+    const bt=document.createElement("button"); bt.type="button"; bt.textContent=i+1; bt.title=s.title; bt.setAttribute("aria-label",`Schritt ${i+1}: ${s.title}`);
+    if(i===cur) bt.setAttribute("aria-current","step");
+    if(s.refs.every(r=>done[r])) bt.classList.add("done");
+    bt.addEventListener("click",()=>go(i)); nav.appendChild(bt);
+  });
+  const s=D.steps[cur], card=document.getElementById("stepcard");
+  let h=`<div class="eyebrow">Schritt ${cur+1} von ${D.steps.length}</div><h2>${esc(s.title)}</h2><ul class="tips">${s.tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
+  if(s.id==="res"){
+    h+=`<div class="tbl"><table><thead><tr><th>Wert</th><th>Stück</th><th>Ringe (5 · Metallschicht 1 %)</th><th>Positionen</th></tr></thead><tbody>`+
+      D.rtable.map(g=>`<tr><td><b>${esc(g.ohm)}</b></td><td>${g.refs.length}</td><td>${bandChip(g.b5)}<div class="names">${esc(bandNames(g.b5))}</div></td><td class="refs">${g.refs.join(" ")}</td></tr>`).join("")+
+      `</tbody></table></div>`;
+  }
+  if(s.id==="ui") h+=wiringSVG();
+  h+=`<div class="rows">`+s.refs.map(r=>{
+    const p=partInfo(r);
+    let rb="";
+    if(p.type==="res") rb=`<div class="rb">${bandChip(p.b5)}<span>${esc(bandNames(p.b5))}</span><span>4 Ringe: ${esc(bandNames(p.b4))}</span></div>`;
+    const val = p.type==="res"? p.ohm : p.val;
+    return `<div class="row${done[r]?" checked":""}${selRef===r?" cur":""}" data-ref="${r}" tabindex="0">
+      <input type="checkbox" ${done[r]?"checked":""} aria-label="${r} erledigt">
+      <span class="ref">${r}</span><span class="val">${esc(val)}</span>${rb}<span class="hint">${esc(p.hint)}</span></div>`;
+  }).join("")+`</div>`;
+  h+=`<div class="nav"><button type="button" id="prev" ${cur===0?"disabled":""}>← Zurück</button><button type="button" id="next" ${cur===D.steps.length-1?"disabled":""}>Weiter →</button></div>`;
+  if(cur===D.steps.length-1) h+=`<p class="note">Die Haken werden nur in diesem Browser gespeichert.</p>`;
+  card.innerHTML=h;
+  card.querySelectorAll(".row").forEach(row=>{
+    const r=row.dataset.ref, cb=row.querySelector("input");
+    cb.addEventListener("click",e=>{ e.stopPropagation(); done[r]=cb.checked; if(!cb.checked) delete done[r]; save(); row.classList.toggle("checked",cb.checked); renderSteps(); updateProgress(); });
+    row.addEventListener("click",()=>select(r,false));
+    row.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); select(r,false);} });
+  });
+  document.getElementById("prev").onclick=()=>go(cur-1);
+  document.getElementById("next").onclick=()=>go(cur+1);
+}
+
+function select(r,fromBoard){
+  selRef=r;
+  if(fromBoard && stepOf[r]!==undefined && stepOf[r]!==cur && !showAll){ cur=stepOf[r]; saveStep(); }
+  render(); renderSteps(); showSel();
+  if(fromBoard){ const row=document.querySelector(`.row[data-ref="${r}"]`); if(row) row.scrollIntoView({block:"nearest"}); }
+}
+function showSel(){
+  const box=document.getElementById("selbox");
+  if(!selRef){ box.innerHTML=`<span class="sv">Auf ein Bauteil tippen, um Wert und Einbaurichtung zu sehen.</span>`; return; }
+  const p=partInfo(selRef), val=p.type==="res"?p.ohm:p.val;
+  box.innerHTML=`<b>${selRef}</b> · ${esc(val)} <span class="sv">· Schritt ${stepOf[selRef]+1}</span>${p.type==="res"?`<div style="margin-top:4px">${bandChip(p.b5)} <span class="sv">${esc(bandNames(p.b5))}</span></div>`:""}<div class="sv" style="margin-top:4px">${esc(p.hint)}</div>`;
+}
+function go(i){ if(i<0||i>=D.steps.length) return; cur=i; selRef=null; saveStep(); render(); renderSteps(); showSel(); }
+function save(){ try{ localStorage.setItem("thc-best-done",JSON.stringify(done)); }catch(e){} }
+function saveStep(){ try{ localStorage.setItem("thc-best-step",String(cur)); }catch(e){} }
+function updateProgress(){
+  const n=allRefs.length, k=allRefs.filter(r=>done[r]).length;
+  document.getElementById("progtxt").textContent=`${k} von ${n} erledigt`;
+  document.getElementById("progbar").style.width=(100*k/n)+"%";
+}
+document.getElementById("showall").addEventListener("change",e=>{ showAll=e.target.checked; render(); });
+document.getElementById("labels").addEventListener("change",e=>{ showLabels=e.target.checked; render(); });
+render(); renderSteps(); showSel(); updateProgress();
+</script>

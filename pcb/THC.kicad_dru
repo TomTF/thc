@@ -1,0 +1,12 @@
+(version 1)
+
+# Galvanische Trennung: Messseite (Netzklasse ISO) zu allem anderen
+(rule "Isolation ISO-Insel"
+	(constraint clearance (min 2.5mm))
+	(condition "A.NetClass == 'ISO' && B.NetClass != 'ISO' && B.Type != 'Hole' && !A.memberOfFootprint('U10') && !B.memberOfFootprint('U10') && !B.memberOfFootprint('J4')"))
+
+# Start-Stromkreis CPC 3/4: 1,5 mm zu allem anderen (Netzklasse "Plasma"),
+# untereinander normaler Abstand (beide Adern desselben Kontakts, Pinraster 2,54 mm)
+(rule "Plasma intern"
+	(constraint clearance (min 0.3mm))
+	(condition "A.NetClass == 'Plasma' && B.NetClass == 'Plasma'"))

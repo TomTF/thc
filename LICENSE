@@ -1,0 +1,15 @@
+Lizenzen / Licenses
+
+Copyright (c) 2026 Thomas Fischer
+
+- Firmware, Test- und Generator-Skripte (firmware/, pcb/gen/):
+  MIT License, siehe LICENSE-MIT.
+  SPDX-License-Identifier: MIT
+
+- Hardware: Schaltplan, Platine, Fertigungsdaten (pcb/ außer pcb/gen/)
+  und die Bau- und Verdrahtungsdokumente:
+  CERN Open Hardware Licence Version 2 - Permissive, siehe LICENSE-CERN-OHL-P.
+  SPDX-License-Identifier: CERN-OHL-P-2.0
+
+Die Software und die Hardware-Dokumentation werden ohne jede Gewährleistung
+bereitgestellt. Nachbau und Betrieb auf eigene Gefahr.

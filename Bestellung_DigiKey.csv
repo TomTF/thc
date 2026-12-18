@@ -1,0 +1,21 @@
+Quantity,Manufacturer Part Number,Manufacturer,Digi-Key Part Number,Customer Reference,Notes
+2,CD74ACT157E,Texas Instruments,,U2,Multiplexer DIP-16 (1 Ersatz)
+2,ISO1540DR,Texas Instruments,,U10,I2C-Isolator SOIC-8 - nicht ISO1541! (1 Ersatz)
+2,LP2950ACZ-3.3G,onsemi,,U9,LDO 3.3 V TO-92 (1 Ersatz)
+2,TSR 1-2450,Traco Power,,U1,Schaltregler 24 V auf 5 V (1 Ersatz)
+2,TMA 0505S,Traco Power,,U8,isolierter DC/DC 5 V (1 Ersatz)
+2,AQY212EH,Panasonic,,U7,PhotoMOS DIP-4 statt TLP222A (1 Ersatz)
+3,LTV-817,Lite-On,,U4 U5 U6,Optokoppler DIP-4 = PC817 - 2 Stueck kommen aus dem Kit (zusammen 2 Ersatz)
+2,MF-R050,Bourns,,F1,PTC 0.5 A radial (1 Ersatz)
+14,1729128,Phoenix Contact,,X1 X2 X3 X4 X5 X7,MKDSN 1.5/2-5.08 - 4-pol. = 2 und 6-pol. = 3 Bloecke aneinanderstecken (2 Ersatz)
+3,PPTC151LFBN-RC,Sullins,,J1 J2,Buchsenleiste 1x15 - J3 bleibt leer (1 Ersatz); J4 1x10 aus der Kit-Buchsenleiste schneiden
+2,ED16DT,On Shore Technology,,U2 Fassung,IC-Fassung DIP-16 (1 Ersatz)
+2,302-S101,On Shore Technology,,J5,Wannenstecker 2x5 gerade (1 Ersatz)
+4,89110-0101,3M,,Kabel J5,Pfostenbuchse 10-pol. (2 Ersatz)
+5,3302/10 300SF,3M,MC10M-300-ND,Kabel J5,Flachbandkabel 10-pol. - Menge in Fuss (5 Fuss = 1.5 m)
+10,MFR-25FBF52-33R,YAGEO,,R10 R11,fehlt im Kit (8 Ersatz)
+10,MFR-25FBF52-180R,YAGEO,,R18,fehlt im Kit (9 Ersatz)
+3,EEU-FR1H470,Panasonic,,C1,47 uF 50 V - das Kit hat 47 uF nur mit 16 V (2 Ersatz)
+3,ECA-1EM220,Panasonic,,C2,22 uF 25 V - Versorgung 5 V: Markenware statt Kit-Elko (2 Ersatz)
+3,EEU-FR1C101,Panasonic,,C4,100 uF 16 V - Versorgung 5 V: Markenware statt Kit-Elko (2 Ersatz)
+1,1085,Adafruit,1528-1085-ND,J4 Modul,ACHTUNG passt NICHT in J4: aktuelle Version hat 2x6 Pins (VIN GND SCL SDA ADDR ALRT / A- A3 A2 A1 A0 A+). Stattdessen HW-198-Modul (1x10) - siehe Einkaufsliste
