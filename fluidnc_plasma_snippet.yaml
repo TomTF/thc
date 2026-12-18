@@ -1,76 +1,76 @@
 # ============================================================
-# FluidNC-Konfigurations-AUSSCHNITT für Plasma + externen THC
-# (in die bestehende Corgi-Konfiguration einfügen/zusammenführen)
+# FluidNC configuration EXCERPT for plasma + external THC
+# (insert into / merge with the existing Corgi configuration)
 #
-# WICHTIG: Die gpio-Nummern unten sind PLATZHALTER — trage die
-# Pins aus deiner vorhandenen Corgi-YAML ein! Auf dem Corgi sind
-# die I/O-Pins bereits auf Klemmen geführt; welche ESP32-GPIOs
-# dahinterliegen, steht in der mitgelieferten Corgi-Beispiel-
-# konfiguration (wiki.fluidnc.com -> Corgi).
+# IMPORTANT: the gpio numbers below are PLACEHOLDERS — fill in the
+# pins from your existing Corgi YAML! On the Corgi the I/O pins
+# are already brought out to terminals; which ESP32 GPIOs are
+# behind them is listed in the Corgi example configuration that
+# comes with it (wiki.fluidnc.com -> Corgi).
 #
-# Corgi-Ausgänge sind 5-V-Logikausgänge (keine MOSFETs).
-# Verdrahtung zur THC-Platine Rev A:
-#   enable_pin (Torch)  -> X3.3 TRCH+   | Corgi GND -> X3.4 TRCH-
-#   digital0 (THC-EN)   -> X3.1 EN+     | Corgi GND -> X3.2 EN-
-#   arc_ok_pin (Eingang)<- X3.5 AOK-C   | Corgi GND <- X3.6 AOK-E
-#   Z-STEP / Z-DIR      -> X2.1 / X2.2  (zusätzlich X-/Y-STEP -> X2.3 / X2.4)
+# Corgi outputs are 5 V logic outputs (not MOSFETs).
+# Wiring to the THC board Rev A:
+#   enable_pin (torch)  -> X3.3 TRCH+   | Corgi GND -> X3.4 TRCH-
+#   digital0 (THC EN)   -> X3.1 EN+     | Corgi GND -> X3.2 EN-
+#   arc_ok_pin (input)  <- X3.5 AOK-C   | Corgi GND <- X3.6 AOK-E
+#   Z-STEP / Z-DIR      -> X2.1 / X2.2  (also X-/Y-STEP -> X2.3 / X2.4)
 # ============================================================
 
-# --- Plasma-"Spindel" (FluidNC-Typ "PlasmaSpindle", im Quellcode als
-# "Experimental" markiert — Version deiner Firmware prüfen!).
-# M3 startet den Brenner, M5 stoppt ihn. FluidNC wartet nach M3 bis
-# Arc-OK kommt (max. arc_wait_ms, erlaubt 0..3000), sonst Alarm.
-# Fällt Arc-OK WÄHREND des Schnitts weg, löst FluidNC selbst einen
-# Alarm aus (AbortCycle). Ist Arc-OK schon VOR M3 aktiv -> Alarm.
+# --- Plasma "spindle" (FluidNC type "PlasmaSpindle", marked as
+# "Experimental" in the source code — check your firmware version!).
+# M3 starts the torch, M5 stops it. After M3, FluidNC waits until
+# arc OK arrives (max. arc_wait_ms, allowed 0..3000), otherwise alarm.
+# If arc OK drops DURING the cut, FluidNC raises an alarm itself
+# (AbortCycle). If arc OK is already active BEFORE M3 -> alarm.
 PlasmaSpindle:
-  enable_pin: gpio.XX            # Torch-Start (aktiv HIGH! Der PhotoMOS auf der THC-Platine schaltet nur bei HIGH;
-                                 # Not-Aus-Öffner liegt extern in der Leitung CPC 3)
-  arc_ok_pin: gpio.XX:low        # Arc-OK über Optokoppler (Kollektor zieht auf GND = aktiv);
-                                 # ":pu" nur ergänzen, wenn der Corgi-Eingang keinen eigenen Pullup hat
-  arc_wait_ms: 1500              # max. Wartezeit auf Zündung
+  enable_pin: gpio.XX            # torch start (active HIGH! The PhotoMOS on the THC board only switches on HIGH;
+                                 # the E-stop NC contact sits externally in the line CPC 3)
+  arc_ok_pin: gpio.XX:low        # arc OK via optocoupler (collector pulls to GND = active);
+                                 # only add ":pu" if the Corgi input has no pullup of its own
+  arc_wait_ms: 1500              # max. wait time for ignition
   tool_num: 0
   speed_map: 0=0% 1=100%
-  off_on_alarm: true             # Brenner AUS bei jedem Alarm (Key im Beispiel der Quelle, bitte prüfen)
+  off_on_alarm: true             # torch OFF on every alarm (key from the example in the source, please check)
 
-# --- User-Output 0 = THC-Enable-Leitung zum ESP32-THC
-# G-Code:  M62 P0 = THC EIN (synchron mit Bewegung)
-#          M63 P0 = THC AUS  -> THC friert die Höhe ein (HOLD), kein Rückzug im Schnitt
+# --- User output 0 = THC enable line to the ESP32 THC
+# G-code:  M62 P0 = THC ON (synchronized with motion)
+#          M63 P0 = THC OFF -> THC freezes the height (HOLD), no retract during the cut
 user_outputs:
-  digital0_pin: gpio.XX          # -> X3.1 EN+ am THC
+  digital0_pin: gpio.XX          # -> X3.1 EN+ on the THC
   digital0_name: THC_Enable
 
-# --- Step-Pulse: Ruhepegel LOW (aktiv HIGH) ist Pflicht für die Mux-
-# Umschaltung ohne Störflanke. In den Achsen also KEIN ":low" am step_pin.
+# --- Step pulses: idle level LOW (active HIGH) is mandatory for the mux
+# changeover without a glitch edge. So NO ":low" on step_pin in the axes.
 
 # ------------------------------------------------------------
-# Beispiel-G-Code, wie ihn der CAM-Postprozessor erzeugen soll:
+# Example G-code as the CAM post processor should generate it:
 # ------------------------------------------------------------
 #   G21 G90
-#   G0 X10 Y10          ; Anfahrt
-#   G38.2 Z-30 F300     ; Blech antasten (Floating-Head / Ohmik)
-#   G92 Z0              ; Nullpunkt (ggf. Schalterversatz verrechnen)
-#   G0 Z3.8             ; Zuendhoehe (Pierce Height, lt. Cut-Chart)
-#   M3 S1000            ; Brenner EIN -> FluidNC wartet auf Arc-OK
-#   G4 P0.5             ; Pierce Delay (lt. Cut-Chart)
-#   G1 Z1.5 F1000       ; auf Schnitthoehe absenken
-#   M62 P0              ; >>> THC AKTIVIEREN <<<
-#   G1 X100 Y10 F2540   ; ... Schnittkontur ...
-#   M63 P0              ; >>> THC einfrieren (z. B. vor Ecken/kleinen Radien) <<<
-#   G1 ...              ; ... Ecke mit eingefrorener Höhe ...
-#   M62 P0              ; >>> THC wieder freigeben <<<
+#   G0 X10 Y10          ; approach
+#   G38.2 Z-30 F300     ; probe the sheet (floating head / ohmic)
+#   G92 Z0              ; zero point (offset the switch travel if needed)
+#   G0 Z3.8             ; pierce height (per cut chart)
+#   M3 S1000            ; torch ON -> FluidNC waits for arc OK
+#   G4 P0.5             ; pierce delay (per cut chart)
+#   G1 Z1.5 F1000       ; lower to cut height
+#   M62 P0              ; >>> ENABLE THC <<<
+#   G1 X100 Y10 F2540   ; ... cut contour ...
+#   M63 P0              ; >>> freeze THC (e.g. before corners/small radii) <<<
+#   G1 ...              ; ... corner with frozen height ...
+#   M62 P0              ; >>> enable THC again <<<
 #   ...
-#   M63 P0              ; THC AUS
-#   M5                  ; Brenner AUS
-#   G0 Z15              ; Freifahrt — der THC verrechnet hier seinen Offset
+#   M63 P0              ; THC OFF
+#   M5                  ; torch OFF
+#   G0 Z15              ; retract — the THC offsets its correction here
 # ------------------------------------------------------------
-# Hinweise:
-#  - M62/M63 sind mit der Bewegung synchronisiert (werden im
-#    Bahnpuffer ausgefuehrt), M64/M65 waeren sofort.
-#  - Der THC selbst wartet zusaetzlich auf Arc-OK + Pierce-Delay,
-#    ein zu fruehes M62 ist also unkritisch.
-#  - M63 im Schnitt ist sicher: Die Höhe wird eingefroren, NICHT
-#    zurückgefahren. Erst nach "Bogen aus" baut der THC seinen
-#    Offset ab — nach oben sofort, nach unten nie aktiv, sondern
-#    durch Verkürzen der nächsten Z-Aufwärtsbewegung (G0 Z15).
-#    Nach M5 deshalb IMMER eine Z-Freifahrt nach oben programmieren.
-#  - Fuer Lochschnitte/kleine Konturen (< ca. 32 mm) THC AUS lassen.
+# Notes:
+#  - M62/M63 are synchronized with motion (executed in the
+#    planner buffer), M64/M65 would be immediate.
+#  - The THC itself additionally waits for arc OK + pierce delay,
+#    so an M62 that comes too early is not critical.
+#  - M63 during the cut is safe: the height is frozen, NOT
+#    moved back. Only after "arc off" does the THC remove its
+#    offset — upwards immediately, downwards never actively, but
+#    by shortening the next upward Z move (G0 Z15).
+#    So ALWAYS program an upward Z retract after M5.
+#  - For holes/small contours (< approx. 32 mm) leave the THC OFF.

@@ -1,11 +1,11 @@
-"""Minimaler S-Expression-Parser/-Writer für KiCad-Dateien."""
+"""Minimal S-expression parser/writer for KiCad files."""
 import re
 
 _TOKEN = re.compile(r'\s*(?:(\()|(\))|("(?:[^"\\]|\\.)*")|([^\s()"]+))', re.S)
 
 
 class Sym(str):
-    """Unquoted atom (Keyword/Zahl) — wird beim Schreiben nicht in Anführungszeichen gesetzt."""
+    """Unquoted atom (keyword/number) — not put in quotes when writing."""
 
 
 def parse(text):
@@ -17,7 +17,7 @@ def parse(text):
         if not m:
             if text[pos:].strip() == '':
                 break
-            raise ValueError('Parsefehler bei %d: %r' % (pos, text[pos:pos + 40]))
+            raise ValueError('Parse error at %d: %r' % (pos, text[pos:pos + 40]))
         pos = m.end()
         lp, rp, qs, atom = m.groups()
         if lp:

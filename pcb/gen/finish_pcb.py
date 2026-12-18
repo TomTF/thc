@@ -1,8 +1,8 @@
 """
-Kupferflächen hinzufügen und füllen (KiCad-Python):
-  GND     auf F.Cu + B.Cu im Hauptbereich
-  GND_ISO auf F.Cu + B.Cu in der isolierten Insel, >= 3 mm Abstand zum Hauptbereich
-Aufruf: "<KiCad>/bin/python.exe" gen/finish_pcb.py
+Add and fill the copper zones (KiCad Python):
+  GND     on F.Cu + B.Cu in the main area
+  GND_ISO on F.Cu + B.Cu in the isolated island, >= 3 mm clearance to the main area
+Usage: "<KiCad>/bin/python.exe" gen/finish_pcb.py
 """
 import os
 import sys
@@ -14,7 +14,7 @@ sys.path.insert(0, HERE)
 import design  # noqa: E402
 from gen_pcb import V, PCB, add_rule_area  # noqa: E402
 
-GAP = 1.5   # Abstand jeder Fläche zur Inselgrenze -> 3 mm zwischen GND und GND_ISO
+GAP = 1.5   # clearance of each zone to the island border -> 3 mm between GND and GND_ISO
 
 
 def add_zone(board, net, pts, name):
@@ -48,17 +48,17 @@ def main():
     mx1, mx2 = design.MOAT_X
     my1, my2 = design.MOAT_Y
     e = 0.5
-    # Flächen enden am Sperrgraben -> 4 mm Abstand zwischen GND und GND_ISO
+    # zones end at the isolation gap -> 4 mm clearance between GND and GND_ISO
     add_zone(board, "GND", [(e, e), (W - e, e), (W - e, my1), (mx1, my1), (mx1, H - e), (e, H - e)],
              "GND Hauptbereich")
     add_zone(board, "GND_ISO", [(mx2, my2), (W - e, my2), (W - e, H - e), (mx2, H - e)],
              "GND_ISO Messseite")
-    # Regelbereich erst nach dem Routen anlegen (Freerouting würde ihn als Sperrfläche behandeln):
-    # unmittelbar an den U8-Pins gilt deren eigener Pinabstand (2,54 mm Raster).
+    # create the rule area only after routing (Freerouting would treat it as a keepout):
+    # right at the U8 pins their own pin spacing applies (2.54 mm pitch).
     filler = pcbnew.ZONE_FILLER(board)
     filler.Fill(board.Zones())
     pcbnew.SaveBoard(PCB, board)
-    print("Kupferflächen gefüllt:", PCB)
+    print("Copper zones filled:", PCB)
 
 
 if __name__ == "__main__":

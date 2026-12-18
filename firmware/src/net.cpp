@@ -1,12 +1,12 @@
 // ============================================================
-// net.cpp — WLAN, mDNS und WebSocket-Schnittstelle (siehe net.h, remote.h)
+// net.cpp — WiFi, mDNS and WebSocket interface (see net.h, remote.h)
 //
-// Aufteilung:
-//  - Net-Task (Core 0): WLAN halten, WebSocket bedienen, Status 10x/s senden.
-//    Liest Messwerte nur (32-Bit-Werte, auf dem ESP32 atomar).
-//  - service() in loop() (Core 1): nimmt get/set-Anfragen aus einer Queue,
-//    prüft Zustand und Menü, übernimmt Einstellungen und beantwortet sie.
-//    So schreibt nur Core 1 in gSettings, wie bisher Menü und Drehknopf.
+// Split:
+//  - Net task (core 0): keeps WiFi up, serves the WebSocket, sends status 10x/s.
+//    Only reads measured values (32-bit values, atomic on the ESP32).
+//  - service() in loop() (core 1): takes get/set requests from a queue,
+//    checks state and menu, applies settings and answers them.
+//    That way only core 1 writes to gSettings, as menu and knob already do.
 // ============================================================
 #include "net.h"
 #include <ESPmDNS.h>
@@ -65,7 +65,7 @@ void onEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   }
   memcpy(r.text, payload, length);
   r.text[length] = 0;
-  // Volle Queue: eine Anfrage ist noch offen; der Client soll warten.
+  // Queue full: a request is still pending; the client has to wait.
   if (xQueueSend(sRequests, &r, 0) != pdTRUE) {
     Reply e{num, {0}};
     Remote::formatSettings(e.text, sizeof e.text, -1, gSettings, "THC beschäftigt, bitte gleich nochmal");
@@ -143,7 +143,7 @@ void begin() {
   }
   sRequests = xQueueCreate(1, sizeof(Request));
   sReplies = xQueueCreate(2, sizeof(Reply));
-  // Core 0 wie der WLAN-Stack, niedrige Priorität: die Regelschleife läuft auf Core 1.
+  // Core 0 like the WiFi stack, low priority: the control loop runs on core 1.
   xTaskCreatePinnedToCore(netTask, "thc_net", 8192, nullptr, 1, nullptr, 0);
 }
 
@@ -165,7 +165,7 @@ void service() {
     if (!cmd || cmd->isNumber) {
       err = "cmd fehlt";
     } else if (!strcmp(cmd->str, "get")) {
-      // nur lesen
+      // read only
     } else if (!strcmp(cmd->str, "set")) {
       if (ThcController::state() != ThcState::PASSTHROUGH) err = "THC ist nicht aus (nur ohne Schnitt einstellbar)";
       else if (Ui::menuOpen()) err = "Menü am THC ist offen";
@@ -189,7 +189,7 @@ void serialCommand(const char* line) {
   }
   char ssid[33] = {0}, pass[65] = {0};
   if (!strcmp(p, "aus")) {
-    // leere Zugangsdaten
+    // empty credentials
   } else {
     size_t i = 0;
     if (*p == '"') {
@@ -217,7 +217,7 @@ void serialCommand(const char* line) {
   pr.end();
   Serial.println(ssid[0] ? F("Gespeichert. Neustart …") : F("WLAN-Zugangsdaten gelöscht. Neustart …"));
   delay(200);
-  ESP.restart();  // der Pulldown stellt den Mux beim Neustart auf FluidNC
+  ESP.restart();  // the pulldown sets the mux to FluidNC on restart
 }
 
 }  // namespace Net

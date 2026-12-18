@@ -1,49 +1,49 @@
 // ============================================================
-// step_engine.h — Schrittgenerator (Timer-ISR, Integer-Mathematik),
-// Mitzählen der FluidNC-Schritte über PCNT und Mux-Umschaltung
+// step_engine.h — step generator (timer ISR, integer math),
+// counting the FluidNC steps via PCNT, and mux switching
 // ============================================================
 #pragma once
 #include <Arduino.h>
 
 namespace StepEngine {
 
-// Initialisiert Timer-ISR, PCNT-Zähler und GPIOs. Startet im Passthrough.
+// Initializes timer ISR, PCNT counters and GPIOs. Starts in passthrough.
 void begin(float stepsPerMm, float maxSpeedMmS, float accelMmS2);
 
-// Kinematik zur Laufzeit ändern (nach Settings-Änderung).
-// maxSpeed wird intern auf 20 kHz Schrittrate begrenzt.
+// Change kinematics at runtime (after a settings change).
+// maxSpeed is limited internally to a 20 kHz step rate.
 void setKinematics(float stepsPerMm, float maxSpeedMmS, float accelMmS2);
 
-// Multiplexer umschalten.
-//   OK      = umgeschaltet
-//   BUSY    = jetzt nicht möglich (FluidNC-Schritte/Generator läuft) — später erneut
-//   REFUSED = SELECT-Rücklesen passt nicht (Leitung/Bauteil defekt),
-//             Mux wurde auf FluidNC zurückgesetzt
-// ambiguous wird true, wenn genau im Umschaltmoment ein FluidNC-Schritt kam.
+// Switch the multiplexer.
+//   OK      = switched
+//   BUSY    = not possible right now (FluidNC steps/generator running) — retry later
+//   REFUSED = SELECT readback does not match (wire/part defective),
+//             mux was reset to FluidNC
+// ambiguous becomes true if a FluidNC step arrived exactly at the moment of switching.
 enum class Switch : uint8_t { OK, BUSY, REFUSED };
 Switch switchToThc(bool& ambiguous);
 Switch switchToFluidnc(bool& ambiguous);
-void forceFluidnc();             // Notfall: ohne Prüfung auf FluidNC
-bool muxIsThc();                 // Soll-Zustand laut Firmware
-bool muxReadback();              // Ist-Zustand am Mux (SELECT-Pegel)
+void forceFluidnc();             // emergency: to FluidNC without checks
+bool muxIsThc();                 // target state according to the firmware
+bool muxReadback();              // actual state at the mux (SELECT level)
 
-// Von FluidNC seit letztem Aufruf empfangene Z-Schritte (vorzeichenbehaftet,
-// +: nach oben). Überlauf-/Grenzwert-Reset des PCNT wird korrigiert.
+// Z steps received from FluidNC since the last call (signed,
+// +: up). Overflow/limit reset of the PCNT is corrected.
 int32_t fetchFluidncDelta();
 
-// X-/Y-Schritte seit letztem Aufruf (Betrag, ohne Richtung)
+// X/Y steps since the last call (magnitude, without direction)
 void fetchXYDelta(int32_t& dx, int32_t& dy);
 
-// Zielposition relativ verschieben (Schritte, +: nach oben)
+// Shift the target position relatively (steps, +: up)
 void moveRelative(int32_t steps);
 
-// Aktuelle Regelabweichung des Generators (Ziel - Ist) in Schritten
+// Current remaining distance of the generator (target - actual) in steps
 int32_t distanceToGo();
 
-// Ist- und Zielposition mitführen (im Passthrough-Betrieb)
+// Track actual and target position (in passthrough mode)
 void syncPosition(int32_t deltaFromFluidnc);
 
-// Generator anhalten: Ziel = Ist (kein weiterer Schritt)
+// Stop the generator: target = actual (no further step)
 void haltAtCurrent();
 
 }  // namespace StepEngine

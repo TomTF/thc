@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rendert die OLED-Bildschirme am PC (braucht g++ und einmal "pio run" für die Bibliotheken).
+# Renders the OLED screens on the PC (needs g++ and one "pio run" for the libraries).
 cd "$(dirname "$0")" || exit 1
 GFX="../../.pio/libdeps/esp32dev/Adafruit GFX Library"
 mkdir -p out

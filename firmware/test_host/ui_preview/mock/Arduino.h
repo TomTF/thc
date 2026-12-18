@@ -1,4 +1,4 @@
-// Minimaler Arduino-Ersatz, nur damit Adafruit_GFX am PC kompiliert (UI-Vorschau).
+// Minimal Arduino stand-in, only so that Adafruit_GFX compiles on the PC (UI preview).
 #pragma once
 #include <cstdint>
 #include <cstdlib>
@@ -7,6 +7,6 @@
 #include "Print.h"
 #define PROGMEM
 typedef bool boolean;
-// Zeiger aus "PROGMEM" lesen: am PC 64 Bit breit (Original nimmt unsigned long = 32 Bit unter Windows)
+// Read pointers from "PROGMEM": 64 bits wide on the PC (the original uses unsigned long = 32 bits on Windows)
 #define pgm_read_dword(addr) (*(const uintptr_t *)(addr))
 #define radians(deg) ((deg) * 0.017453292519943295)

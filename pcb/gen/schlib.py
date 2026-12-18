@@ -1,9 +1,9 @@
 """
-Werkzeugkasten zum Zeichnen eines KiCad-Schaltplans mit echten Leitungen.
+Toolbox for drawing a KiCad schematic with real wires.
 
-Koordinaten in mm, y nach unten (wie im KiCad-Schaltplan). Symbole werden aus
-den KiCad-Bibliotheken eingebettet. Jeder Pin muss genau einmal „verbraucht“
-werden: Leitung, Versorgungssymbol, Label oder (bei Netz None) No-Connect.
+Coordinates in mm, y pointing down (as in the KiCad schematic). Symbols are embedded
+from the KiCad libraries. Every pin must be "used" exactly once:
+wire, power symbol, label or (for net None) no-connect.
 """
 import math
 import uuid
@@ -27,24 +27,24 @@ def P2(x, y):
     return (snap(x), snap(y))
 
 
-# ---- Versorgungssymbole: Netz -> (Bibliothekssymbol, Grundrichtung der Grafik)
+# ---- power symbols: net -> (library symbol, base direction of the graphic)
 POWER = {
     "GND": ("power:GND", "down"), "GND_ISO": ("power:GND", "down"),
     "+5V": ("power:+5V", "up"), "5V_ISO": ("power:+5V", "up"),
     "+3V3": ("power:+3V3", "up"), "3V3_ISO": ("power:+3V3", "up"),
     "+24V": ("power:+24V", "up"),
 }
-_DIR_ROT_DOWN = {(0, 1): 0, (1, 0): 90, (0, -1): 180, (-1, 0): 270}   # Grafik zeigt in Richtung (dx,dy)
+_DIR_ROT_DOWN = {(0, 1): 0, (1, 0): 90, (0, -1): 180, (-1, 0): 270}   # graphic points in direction (dx,dy)
 _DIR_ROT_UP = {(0, -1): 0, (-1, 0): 90, (0, 1): 180, (1, 0): 270}
 
 
 def tw(txt, size=1.27):
-    """Geschätzte Textbreite in mm (KiCad-Standardschrift)."""
+    """Estimated text width in mm (KiCad default font)."""
     return len(txt) * 0.9 * size
 
 
 def tf(px, py, rot, mirror):
-    """Bibliothekskoordinate (y oben) -> relative Schaltplankoordinate (y unten)."""
+    """Library coordinate (y up) -> relative schematic coordinate (y down)."""
     x, y = px, -py
     if mirror == "y":
         x = -x
@@ -61,16 +61,16 @@ class Sheet:
         self.libsyms = {}
         self.inst = {}          # ref -> dict(sym, x, y, rot, mirror)
         self.wires = []         # [(p1, p2)]
-        self.items = []         # fertige S-Ausdrücke (Labels, Symbole, Texte ...)
-        self.used = set()       # (ref, pinnummer)
-        self.named = set()      # Netze mit Namensquelle
-        self.gnamed = set()     # ... davon global benannt (Versorgungssymbol / globales Label)
-        self.extra_syms = []    # Versorgungssymbole, Flags
+        self.items = []         # finished S-expressions (labels, symbols, texts ...)
+        self.used = set()       # (ref, pin number)
+        self.named = set()      # nets with a name source
+        self.gnamed = set()     # ... of which globally named (power symbol / global label)
+        self.extra_syms = []    # power symbols, flags
         self.pwr_n = 0
         self.texts = []
-        self.fieldpos = {}      # ref -> 'above' | 'below' | 'left' | 'right' (sonst automatisch)
+        self.fieldpos = {}      # ref -> 'above' | 'below' | 'left' | 'right' (otherwise automatic)
 
-    # ------------------------------------------------------------ Symbole
+    # ------------------------------------------------------------ symbols
     def _lib(self, sym):
         if sym not in self.libsyms:
             lib, name = sym.split(":")
@@ -87,7 +87,7 @@ class Sheet:
         return self
 
     def place_pin(self, ref, pin, pt, rot=0, mirror=None):
-        """Bauteil so platzieren, dass Pin `pin` genau auf `pt` liegt."""
+        """Place the part so that pin `pin` lies exactly on `pt`."""
         pins, _ = self._pins(self.parts[ref]["sym"])
         pn = pins[str(pin)]
         dx, dy = tf(pn[2], pn[3], rot, mirror)
@@ -101,7 +101,7 @@ class Sheet:
         return P2(i["x"] + dx, i["y"] + dy)
 
     def out(self, ref, pin):
-        """Richtung vom Pin-Ende weg vom Bauteil (Einheitsvektor)."""
+        """Direction from the pin end away from the part (unit vector)."""
         i = self.inst[ref]
         pins, _ = self._pins(i["sym"])
         pn = pins[str(pin)]
@@ -121,18 +121,18 @@ class Sheet:
         ys = [i["y"] + p[1] for p in tp]
         return min(xs), min(ys), max(xs), max(ys)
 
-    # ------------------------------------------------------------ Leitungen
+    # ------------------------------------------------------------ wires
     def wire(self, *pts):
         pts = [P2(*p) for p in pts]
         for a, b in zip(pts, pts[1:]):
             if a != b:
-                assert a[0] == b[0] or a[1] == b[1], "nur waagrecht/senkrecht: %s %s" % (a, b)
+                assert a[0] == b[0] or a[1] == b[1], "horizontal/vertical only: %s %s" % (a, b)
                 self.wires.append((a, b))
         return pts[-1]
 
     def use(self, ref, pin):
         k = (ref, str(pin))
-        assert k not in self.used, "Pin doppelt verwendet: %s.%s" % k
+        assert k not in self.used, "Pin used twice: %s.%s" % k
         self.used.add(k)
         return self.pin(ref, pin)
 
@@ -145,13 +145,13 @@ class Sheet:
         return e
 
     def link(self, a, b, *via):
-        """Pin-zu-Pin-Leitung. a/b = (ref, pin) oder Punkt; via = Zwischenpunkte."""
+        """Pin-to-pin wire. a/b = (ref, pin) or point; via = intermediate points."""
         pa = self.use(*a) if isinstance(a[0], str) else P2(*a)
         pb = self.use(*b) if isinstance(b[0], str) else P2(*b)
         self.wire(pa, *via, pb)
 
     def hv(self, a, b):
-        """a -> erst waagrecht, dann senkrecht -> b (a/b als Punkte oder Pins)."""
+        """a -> first horizontal, then vertical -> b (a/b as points or pins)."""
         pa = self.use(*a) if isinstance(a[0], str) else P2(*a)
         pb = self.use(*b) if isinstance(b[0], str) else P2(*b)
         self.wire(pa, (pb[0], pa[1]), pb)
@@ -161,7 +161,7 @@ class Sheet:
         pb = self.use(*b) if isinstance(b[0], str) else P2(*b)
         self.wire(pa, (pa[0], pb[1]), pb)
 
-    # ------------------------------------------------------------ Netz-Namen
+    # ------------------------------------------------------------ net names
     def power_at(self, pt, net, direction):
         lib_id, base = POWER[net]
         rot = (_DIR_ROT_DOWN if base == "down" else _DIR_ROT_UP)[direction]
@@ -172,7 +172,7 @@ class Sheet:
         self.gnamed.add(net)
 
     def power(self, ref, pin, net=None, L=0.0, turn=None, turn_len=G):
-        """Versorgungssymbol am Pin. turn='up'/'down': nach dem Stummel abknicken."""
+        """Power symbol at the pin. turn='up'/'down': bend after the stub."""
         net = net or self.net(ref, pin)
         e = self.stub(ref, pin, L)
         d = self.out(ref, pin)
@@ -205,7 +205,7 @@ class Sheet:
         self.gnamed.add(net)
 
     def label(self, pt, net, direction=(1, 0)):
-        """Lokales Netzlabel (Name auf der Leitung). pt muss auf einer Leitung/einem Pin-Ende liegen."""
+        """Local net label (name on the wire). pt must lie on a wire/pin end."""
         pt = P2(*pt)
         ang = {(1, 0): 0, (0, -1): 90, (-1, 0): 180, (0, 1): 270}[direction]
         just = ["left", "bottom"] if ang in (0, 90) else ["right", "bottom"]
@@ -232,7 +232,7 @@ class Sheet:
                            [Sym("fill"), [Sym("type"), Sym("none")]], [Sym("uuid"), U("fr", title)]])
         self.text(title, x1 + 2.54, y1 + 5.08, size=2.3, bold=True)
 
-    # ------------------------------------------------------------ Ausgabe
+    # ------------------------------------------------------------ output
     def _junctions(self):
         pts = {}
         for a, b in self.wires:
@@ -261,7 +261,7 @@ class Sheet:
         return js
 
     def netnames(self):
-        """Netze, die nur ein lokales Label tragen, heißen in KiCad '/NAME'."""
+        """Nets that only carry a local label are called '/NAME' in KiCad."""
         return {n: "/" + n for n in sorted(self.named - self.gnamed)}
 
     def check(self):
@@ -287,7 +287,7 @@ class Sheet:
             cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
             vertical = (y1 - y0) > (x1 - x0) * 1.2
             pos = self.fieldpos.get(ref) or (("left" if i["mirror"] == "y" else "right") if vertical else "split")
-            # Feldwinkel ist relativ zum Symbol: bei 90/270° gedrehten Symbolen 90 speichern -> waagrecht lesbar
+            # field angle is relative to the symbol: for symbols rotated 90/270° store 90 -> readable horizontally
             fa = 90 if i["rot"] in (90, 270) else 0
             rv, vv = ref, p["val"]
             if pos == "right":
@@ -321,7 +321,7 @@ class Sheet:
             s.append([Sym("instances"), [Sym("project"), project,
                       [Sym("path"), "/" + root_uuid, [Sym("reference"), ref], [Sym("unit"), 1]]]])
             out.append(s)
-            # No-Connect für bewusst offene Pins
+            # no-connect for pins left open on purpose
             for k, net in p["pins"].items():
                 if net is None:
                     q = self.pin(ref, k)
@@ -329,7 +329,7 @@ class Sheet:
         for e in self.extra_syms:
             flat = self._lib(e["sym"])
             is_flag = e["sym"].endswith("PWR_FLAG")
-            # Wert neben die Spitze des Symbols
+            # value next to the tip of the symbol
             d = {0: (0, 1), 90: (1, 0), 180: (0, -1), 270: (-1, 0)}[e["rot"]] if e["sym"] == "power:GND" else \
                 {0: (0, -1), 90: (-1, 0), 180: (0, 1), 270: (1, 0)}[e["rot"]]
             off = 3.6 if d[0] == 0 else 3.4 + tw(e["val"]) / 2

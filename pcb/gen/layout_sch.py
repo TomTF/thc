@@ -1,11 +1,11 @@
 """
-Schaltplan-Layout der THC-Platine: Funktionsblöcke mit echten Leitungen.
-Wird von gen_sch.py aufgerufen. Bauteile/Netze kommen aus design.py,
-hier steht nur, WO etwas liegt und WIE es verdrahtet ist.
+Schematic layout of the THC board: function blocks with real wires.
+Called by gen_sch.py. Parts/nets come from design.py,
+this file only says WHERE something sits and HOW it is wired.
 
-Regeln: Signalfluss links -> rechts, Versorgung über Versorgungssymbole,
-globale Labels (Pfeilrahmen) nur für Signale zwischen den Blöcken,
-lokale Labels benennen Leitungen innerhalb eines Blocks.
+Rules: signal flow left -> right, supplies via power symbols,
+global labels (arrow frames) only for signals between blocks,
+local labels name wires within a block.
 """
 import json
 import os
@@ -22,14 +22,14 @@ PROJECT = "THC"
 
 L, R, UP, DN = (-1, 0), (1, 0), (0, -1), (0, 1)
 
-# Pinbelegung ESP32-DevKit V1 (30 Pin, DOIT), Stiftleisten von oben (EN bzw. GPIO23) gezählt
+# pinout ESP32 DevKit V1 (30 pins, DOIT), pin headers counted from the top (EN or GPIO23)
 GPIO_L = {1: "EN", 2: "GPIO36 (VP)", 3: "GPIO39 (VN)", 4: "GPIO34", 5: "GPIO35", 6: "GPIO32", 7: "GPIO33",
           8: "GPIO25", 9: "GPIO26", 10: "GPIO27", 11: "GPIO14", 12: "GPIO12", 13: "GPIO13", 14: "GND", 15: "VIN"}
 GPIO_R = {1: "GPIO23", 2: "GPIO22", 3: "TX0", 4: "RX0", 5: "GPIO21", 6: "GPIO19", 7: "GPIO18", 8: "GPIO5",
           9: "GPIO17", 10: "GPIO16", 11: "GPIO4", 12: "GPIO2", 13: "GPIO15", 14: "GND", 15: "3V3"}
 
 
-# ---------------------------------------------------------------------------------------------- A Versorgung
+# ---------------------------------------------------------------------------------------------- A power supply
 def versorgung(S, ox, oy, w, h):
     S.frame(ox, oy, ox + w, oy + h, "Versorgung 24 V → 5 V")
     a = lambda x, y: (ox + x, oy + y)  # noqa: E731
@@ -43,7 +43,7 @@ def versorgung(S, ox, oy, w, h):
     S.place_pin("D1", 2, a(50.8, 25.4), rot=180)
     S.link(("F1", 2), ("D1", 2))
     S.label(S.pin("F1", 2), "+24V_F", R)
-    # +24-V-Schiene: Verpolschutz -> Puffer-Elko -> Schaltregler
+    # +24 V rail: reverse polarity protection -> buffer electrolytic -> switching regulator
     S.place_pin("U1", 1, a(91.44, 25.4))
     S.fieldpos["U1"] = "above"
     S.link(("D1", 1), ("U1", 1))
@@ -55,7 +55,7 @@ def versorgung(S, ox, oy, w, h):
     S.wire(a(81.28, 25.4), a(81.28, 22.86))
     S.flag(a(81.28, 22.86), "up")
     S.power("U1", 2)
-    # +5-V-Schiene
+    # +5 V rail
     u3 = S.pin("U1", 3)
     for ref, dx in (("C2", 7.62), ("C3", 21.59), ("C4", 34.29)):
         S.place_pin(ref, 1, (u3[0] + dx, y + 5.08))
@@ -64,7 +64,7 @@ def versorgung(S, ox, oy, w, h):
     xp = u3[0] + 40.64
     S.wire((xp, y), (xp, y - G))
     S.power_at((xp, y - G), "+5V", UP)
-    # Betriebs-LED: R1 waagrecht, LED senkrecht nach GND
+    # power LED: R1 horizontal, LED vertical to GND
     S.place_pin("R1", 1, (u3[0] + 45.72, y), rot=90)
     S.link(("U1", 3), ("R1", 1))
     xd = S.pin("R1", 2)[0] + 10.16
@@ -73,7 +73,7 @@ def versorgung(S, ox, oy, w, h):
     S.link(("R1", 2), ("D3", 2))
     S.label(S.pin("R1", 2), "LED_PWR", R)
     S.power("D3", 1)
-    # Befestigungslöcher + ERC-Markierungen
+    # mounting holes + ERC markers
     for i in range(5):
         S.place("H%d" % (i + 1), ox + 12.7 + i * 12.7, oy + h - 15.24)
     S.text("Befestigungslöcher (H5 nur mit Nylon-Schraube: liegt auf der Messinsel)", ox + 2.54, oy + h - 3.81)
@@ -87,7 +87,7 @@ def versorgung(S, ox, oy, w, h):
     S.text("PWR_FLAG: nur für die Regelprüfung (ERC)", fx - 10.16, oy + h - 3.81)
 
 
-# ---------------------------------------------------------------------------------------------- C Pegelwandler
+# ---------------------------------------------------------------------------------------------- C level shifters
 def pegelwandler(S, ox, oy, w, h):
     S.frame(ox, oy, ox + w, oy + h, "Schrittsignale vom Corgi + Pegelwandler")
     r1 = oy + 22.86
@@ -107,7 +107,7 @@ def pegelwandler(S, ox, oy, w, h):
             S.link(("X2", 1), (rt, 1))
         else:
             S.link(("X2", k), (rt, 1), (vx[k], pk[1]), (vx[k], rows[i]))
-        if sig[i] == "ZSTEP":       # Abzweig zum Multiplexer (unverändert 5 V)
+        if sig[i] == "ZSTEP":       # branch to the multiplexer (unchanged 5 V)
             S.wire((bx, rows[i]), (bx, rows[i] - 5.08))
             S.glabel_at((bx, rows[i] - 5.08), "ZSTEP_IN", UP)
         elif sig[i] == "ZDIR":
@@ -144,7 +144,7 @@ def esp32(S, ox, oy, w, h):
                 S.power(ref, k, L=G)
             else:
                 S.glabel(ref, k)
-        # ESP32-Pinnamen auf der freien Seite der Buchsenleiste
+        # ESP32 pin names on the free side of the socket strip
         x0, _, x1, _ = S.bbox(ref)
         names = GPIO_L if ref == "J1" else GPIO_R
         for k, nm in names.items():
@@ -165,13 +165,13 @@ def multiplexer(S, ox, oy, w, h):
         S.glabel("U2", k)
     S.power("U2", 16)
     S.power("U2", 8)
-    # unbenutzte Eingänge 11,10,14,13 -> GND
+    # unused inputs 11,10,14,13 -> GND
     ends = [S.stub("U2", k) for k in (11, 10, 14, 13)]
     S.wire(ends[0], ends[-1])
     S.wire(ends[-1], (ends[-1][0] - G, ends[-1][1]))
     S.power_at((ends[-1][0] - G, ends[-1][1]), "GND", L)
     S.power("U2", 15, L=0, turn="down")
-    # SELECT-Netz: Pin S -> senkrecht nach unten; R14 (Rücklesen) und R12/R13 (Steuerung/Pulldown)
+    # SELECT net: pin S -> straight down; R14 (read-back) and R12/R13 (control/pulldown)
     ps = S.use("U2", 1)
     S.label(ps, "SEL", L)
     vx = ps[0] - 5.08
@@ -187,7 +187,7 @@ def multiplexer(S, ox, oy, w, h):
     S.place_pin("R13", 1, n)
     S.use("R13", 1)
     S.power("R13", 2)
-    # Ausgänge -> 33 Ohm -> X4
+    # outputs -> 33 ohms -> X4
     p4, p7 = S.pin("U2", 4), S.pin("U2", 7)
     S.place_pin("R10", 1, (p4[0] + 12.7, p4[1]), rot=90)
     S.place_pin("R11", 1, (p7[0] + 12.7, p7[1]), rot=90)
@@ -207,7 +207,7 @@ def multiplexer(S, ox, oy, w, h):
     S.label(x1, "ZSTEP_OUT", L)
     S.power("X4", 3, L=G)
     S.power("X4", 4, L=G)
-    # Abblock-C und Pulldowns der ESP32-Ausgänge
+    # decoupling cap and pulldowns of the ESP32 outputs
     for ref, x in (("C5", X + 27.94), ("R15", X + 40.64), ("R30", X + 53.34)):
         S.place(ref, x, Y + 30.48)
     S.power("C5", 1)
@@ -218,14 +218,14 @@ def multiplexer(S, ox, oy, w, h):
     S.text("R13 hält die Weiche auf FluidNC, solange der ESP32 nicht umschaltet.", ox + 2.54, oy + h - 3.81)
 
 
-# ---------------------------------------------------------------------------------------------- E Steuersignale
+# ---------------------------------------------------------------------------------------------- E control signals
 def steuersignale(S, ox, oy, w, h):
     S.frame(ox, oy, ox + w, oy + h, "Steuersignale: Freigabe, Brenner-Start, Arc-OK")
     a = lambda x, y: (ox + x, oy + y)  # noqa: E731
     ye, y3 = 25.4, 66.04
     S.place_pin("X3", 1, a(22.86, y3), mirror="y")
     S.fieldpos["X3"] = "above"
-    # --- Freigabe (M62/M63) über Optokoppler U4
+    # --- enable (M62/M63) via optocoupler U4
     S.place_pin("R16", 1, a(48.26, ye), rot=90)
     S.place_pin("U4", 1, a(68.58, ye))
     S.fieldpos["U4"] = "above"
@@ -242,7 +242,7 @@ def steuersignale(S, ox, oy, w, h):
     S.glabel_at(e, "EN_IN", R)
     S.power("R17", 1)
     S.power("U4", 3, L=G, turn="down")
-    # --- Brenner-Start: RC-Glied, LED, PhotoMOS U7
+    # --- torch start: RC network, LED, PhotoMOS U7
     yt = y3 + 5.08
     S.place_pin("R20", 1, a(48.26, yt), rot=90)
     S.link(("X3", 3), ("R20", 1))
@@ -266,7 +266,7 @@ def steuersignale(S, ox, oy, w, h):
     S.label((ox + 30.48, yn), "TORCH_N", R)
     S.link(("C6", 2), (ox + 68.58, yn))
     S.link(("R21", 2), (ox + 78.74, yn))
-    # Ausgang PhotoMOS -> X5 (eine Kreuzung ist hier unvermeidbar)
+    # PhotoMOS output -> X5 (one crossing is unavoidable here)
     S.place_pin("X5", 1, a(157.48, 45.72))
     S.fieldpos["X5"] = "above"
     u3, u4 = S.pin("U7", 3), S.pin("U7", 4)
@@ -275,7 +275,7 @@ def steuersignale(S, ox, oy, w, h):
     S.link(("U7", 4), ("X5", 2), (ox + 132.08, u4[1]), (ox + 132.08, x52[1]))
     S.label(x51, "TORCH_A", L)
     S.label(x52, "TORCH_B", L)
-    # --- Arc-OK: Plasma-Kontakt (X5.3/4) -> U5 -> ESP32; U5 -> U6 -> Corgi (X3.5/6)
+    # --- Arc OK: plasma contact (X5.3/4) -> U5 -> ESP32; U5 -> U6 -> Corgi (X3.5/6)
     x53, x54 = S.pin("X5", 3), S.pin("X5", 4)
     yr = oy + yt + 20.32
     S.place_pin("R18", 2, (ox + 142.24, yr), rot=90)
@@ -309,11 +309,11 @@ def steuersignale(S, ox, oy, w, h):
     S.text("Not-Aus: eigener Öffner in der Leitung CPC 3 → X5.1 (extern verdrahtet).", ox + 2.54, oy + h - 3.81)
 
 
-# ---------------------------------------------------------------------------------------------- F Messseite
+# ---------------------------------------------------------------------------------------------- F measurement side
 def messseite(S, ox, oy, w, h):
     S.frame(ox, oy, ox + w, oy + h, "Messseite – galvanisch getrennt (GND_ISO)")
     a = lambda x, y: (ox + x, oy + y)  # noqa: E731
-    # Messkette: Bogenspannung (50:1 vom Plasma) -> Teiler 100k/100k -> Filter -> ADS1115 A0
+    # measurement chain: arc voltage (50:1 from the plasma cutter) -> divider 100k/100k -> filter -> ADS1115 A0
     y = 27.94
     S.place_pin("X7", 1, a(15.24, y), mirror="y")
     S.fieldpos["X7"] = "above"
@@ -329,7 +329,7 @@ def messseite(S, ox, oy, w, h):
     S.label(e, "ARC_MEAS", L)
     S.power("R25", 2)
     S.power("C9", 2)
-    # isolierte Versorgung: TMA0505S (5 V -> 5V_ISO) -> LP2950 (3V3_ISO)
+    # isolated supply: TMA0505S (5 V -> 5V_ISO) -> LP2950 (3V3_ISO)
     y2 = 71.12
     S.place_pin("U8", 1, a(25.4, y2))
     S.fieldpos["U8"] = "above"
@@ -353,7 +353,7 @@ def messseite(S, ox, oy, w, h):
     S.wire(e, (e[0], e[1] - G))
     S.power_at((e[0], e[1] - G), "3V3_ISO", UP)
     S.power("C12", 2)
-    # Isolator ISO1540 + ADS1115-Modul
+    # isolator ISO1540 + ADS1115 module
     X, Y = ox + 147.32, oy + 33.02
     S.place("U10", X, Y, rot=180)
     S.glabel("U10", 6)
@@ -377,7 +377,7 @@ def messseite(S, ox, oy, w, h):
     S.wire(ends[0], ends[-1], (ends[-1][0], ends[-1][1] + G))
     S.power_at((ends[-1][0], ends[-1][1] + G), "GND_ISO", DN)
     S.text("ADS1115-Modul (16 Bit): A0 misst ARC_MEAS gegen A1 = GND_ISO", X - 20.32, oy + 71.12)
-    # Pull-ups und Abblock-Kondensatoren
+    # pull-ups and decoupling capacitors
     yp = oy + 111.76
     S.text("I2C-Pull-ups (Messseite | ESP32-Seite)", ox + 12.7, yp - 12.7)
     for i, ref in enumerate(("R26", "R27", "R28", "R29")):
@@ -397,7 +397,7 @@ def messseite(S, ox, oy, w, h):
            ox + 2.54, oy + h - 3.81)
 
 
-# ---------------------------------------------------------------------------------------------- G Bedienteil
+# ---------------------------------------------------------------------------------------------- G control panel
 def bedienteil(S, ox, oy, w, h):
     S.frame(ox, oy, ox + w, oy + h, "Bedienteil (OLED + Drehknopf, per Kabel)")
     X, Y = ox + 60.96, oy + 33.02
@@ -411,7 +411,7 @@ def bedienteil(S, ox, oy, w, h):
     ends = [S.stub("J5", k) for k in (8, 10)]
     S.wire(ends[0], ends[1], (ends[1][0], ends[1][1] + G))
     S.power_at((ends[1][0], ends[1][1] + G), "GND", DN)
-    # Encoder-Pull-ups an einer gemeinsamen +3V3-Leitung
+    # encoder pull-ups on a shared +3V3 line
     bx, y0 = ox + 30.48, oy + 73.66
     S.wire((bx, y0 - 5.08), (bx, y0), (bx, y0 + 10.16), (bx, y0 + 20.32))
     S.power_at((bx, y0 - 5.08), "+3V3", UP)
@@ -446,9 +446,9 @@ def build():
 
     missing, unnamed = S.check()
     if missing or unnamed:
-        raise SystemExit("Unvollständig verdrahtet: %s / ohne Netznamen: %s" % (missing, unnamed))
+        raise SystemExit("Incompletely wired: %s / without net name: %s" % (missing, unnamed))
 
-    # Netznamen für die Platine (gen_pcb.py), damit Schaltplan und Layout exakt gleich heißen
+    # net names for the board (gen_pcb.py), so that schematic and layout use exactly the same names
     with open(os.path.join(os.path.dirname(__file__), "netnames.json"), "w", encoding="utf-8") as f:
         json.dump(S.netnames(), f, indent=1, sort_keys=True)
 
@@ -462,4 +462,4 @@ def build():
                               [Sym("embedded_fonts"), Sym("no")]]
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write(dump(doc) + "\n")
-    print("Schaltplan geschrieben:", os.path.abspath(OUT), "Bauteile:", len(S.inst), "Leitungen:", len(S.wires))
+    print("Schematic written:", os.path.abspath(OUT), "parts:", len(S.inst), "wires:", len(S.wires))

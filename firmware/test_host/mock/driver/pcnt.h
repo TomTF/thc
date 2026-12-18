@@ -1,5 +1,5 @@
-// Ersatz für ESP-IDF legacy PCNT-Treiber (PC-Test). Zählerverhalten wie Hardware:
-// beim Erreichen von h_lim / l_lim springt der Zähler auf 0.
+// Stand-in for the ESP-IDF legacy PCNT driver (PC test). Counter behaves like the hardware:
+// when it reaches h_lim / l_lim the counter jumps to 0.
 #pragma once
 #include <cstdint>
 

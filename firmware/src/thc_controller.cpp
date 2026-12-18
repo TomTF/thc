@@ -1,27 +1,27 @@
 // ============================================================
 // thc_controller.cpp
 //
-// Regelprinzip: Lichtbogenspannung ~ Bogenlänge.
-//   V_ist > V_soll  -> Brenner zu HOCH  -> nach unten korrigieren
-//   V_ist < V_soll  -> Brenner zu TIEF  -> nach oben korrigieren
+// Control principle: arc voltage ~ arc length.
+//   V_actual > V_target  -> torch too HIGH -> correct downward
+//   V_actual < V_target  -> torch too LOW  -> correct upward
 //
-// Offset-Konvention: sOffset = vom THC netto eingefügte Schritte.
-//   > 0: Brenner steht physisch HÖHER, als FluidNC glaubt
-//   < 0: Brenner steht physisch TIEFER, als FluidNC glaubt
+// Offset convention: sOffset = net steps inserted by the THC.
+//   > 0: torch is physically HIGHER than FluidNC thinks
+//   < 0: torch is physically LOWER than FluidNC thinks
 //
-// Sicherheitslogik:
-//  - Regelung nur bei: Enable UND Arc-OK UND Pierce-Delay abgelaufen
-//    UND plausibler Spannung UND ADC gesund UND kein Corner-Lock
-//  - M63 (Enable weg) bei brennendem Bogen -> HOLD: Höhe einfrieren.
-//    KEIN Rückzug im Schnitt (sonst taucht der Brenner bei positivem Offset).
-//  - Bogen aus -> RETRACT, richtungsabhängig:
-//      Offset < 0: sofort nach oben ausgleichen (sicher)
-//      Offset > 0: NIE aktiv abwärts fahren; stattdessen die nächste
-//                  Aufwärtsbewegung von FluidNC um den Offset kürzen
-//  - Übergabe an FluidNC erst bei Offset 0, Generator im Ziel und
-//    Z seit MUX_QUIET_MS ruhig; Umschaltung mit Rücklesen des Mux.
-//  - Mux = THC solange ein Rest-Offset besteht; ein neuer Schnitt
-//    (Enable + Arc) übernimmt den Rest-Offset nahtlos.
+// Safety logic:
+//  - Control only with: enable AND Arc-OK AND pierce delay elapsed
+//    AND plausible voltage AND ADC healthy AND no corner lock
+//  - M63 (enable gone) while the arc is burning -> HOLD: freeze height.
+//    NO retract during the cut (otherwise the torch dives with a positive offset).
+//  - Arc off -> RETRACT, depending on direction:
+//      offset < 0: compensate upward immediately (safe)
+//      offset > 0: NEVER actively move down; instead shorten the next
+//                  upward move from FluidNC by the offset
+//  - Hand over to FluidNC only at offset 0, generator at target and
+//    Z quiet for MUX_QUIET_MS; switching with mux readback.
+//  - Mux = THC as long as a residual offset exists; a new cut
+//    (enable + arc) takes over the residual offset without a jump.
 // ============================================================
 #include "thc_controller.h"
 #include "thc_config.h"
@@ -33,8 +33,8 @@ namespace ThcController {
 
 static ThcState   sState  = ThcState::PASSTHROUGH;
 static HoldReason sReason = HoldReason::NONE;
-static int32_t  sOffset = 0;          // netto vom THC eingefügte Schritte
-static int32_t  sOffsetAtStart = 0;   // Offset bei Beginn des aktuellen Schnitts
+static int32_t  sOffset = 0;          // net steps inserted by the THC
+static int32_t  sOffsetAtStart = 0;   // offset at the start of the current cut
 static float    sFrac = 0.0f;
 static uint32_t sStateSinceMs = 0;
 static uint32_t sLastZActMs = 0;
@@ -43,8 +43,8 @@ static bool sEnable = false, sArcOk = false;
 static uint8_t sEnableCnt = 0, sArcCnt = 0;
 
 static float sXYv = 0.0f, sXYref = 0.0f;
-static bool  sMuxFault = false;        // verriegelt: THC bleibt aus bis Quittierung (Taster 2 s) oder Neustart
-static int32_t sLostSteps = 0;        // bei Fehler verworfene Korrektur (Z-Position prüfen!)
+static bool  sMuxFault = false;        // latched: THC stays off until acknowledged (button 2 s) or restart
+static int32_t sLostSteps = 0;        // correction discarded on fault (check Z position!)
 static uint32_t sLastLoopUs = 0;
 static uint32_t sAmbiguous = 0;
 
@@ -76,28 +76,28 @@ void begin() {
   sStateSinceMs = millis();
 }
 
-// ---------- XY-Geschwindigkeit / Corner-Lock ----------
+// ---------- XY speed / corner lock ----------
 static void updateXY(float dt) {
   int32_t dx, dy;
   StepEngine::fetchXYDelta(dx, dy);
   if (gSettings.stepsPerMmXY <= 0.0f) { sXYv = 0.0f; return; }
   float mm = sqrtf((float)dx * dx + (float)dy * dy) / gSettings.stepsPerMmXY;
-  sXYv += 0.2f * (mm / dt - sXYv);     // ~25 ms Glättung
-  // Referenz langsam (10 %/s) nachführen: ein Vorschub-Override sperrt nicht dauerhaft
+  sXYv += 0.2f * (mm / dt - sXYv);     // ~25 ms smoothing
+  // Let the reference follow slowly (10 %/s): a feed override does not lock permanently
   if (sXYv < sXYref) sXYref -= sXYref * 0.10f * dt;
 }
 
 static bool cornerLocked() {
   if (gSettings.stepsPerMmXY <= 0.0f || gSettings.cornerPct <= 0.0f) return false;
-  if (sXYv > sXYref) sXYref = sXYv;    // Schnittgeschwindigkeit = Maximum (langsam nachgeführt)
-  if (sXYref < 1.0f) return false;     // noch keine Referenz
+  if (sXYv > sXYref) sXYref = sXYv;    // cut speed = maximum (follows slowly)
+  if (sXYref < 1.0f) return false;     // no reference yet
   return sXYv < sXYref * gSettings.cornerPct * 0.01f;
 }
 
-// ---------- Regler ----------
+// ---------- Controller ----------
 static void applyCorrection(float dt) {
   float v = ArcSensor::volts();
-  float err = v - gSettings.targetVolts;      // >0: zu hoch -> runter
+  float err = v - gSettings.targetVolts;      // >0: too high -> down
 
   if (!ArcSensor::healthy())                        { hold(HoldReason::ADC); return; }
   if (cornerLocked())                               { hold(HoldReason::CORNER); return; }
@@ -106,7 +106,7 @@ static void applyCorrection(float dt) {
 
   if (fabsf(err) <= gSettings.deadbandVolts) return;
 
-  // P-Regler: Korrekturgeschwindigkeit [mm/s], nach UNTEN bei err > 0
+  // P controller: correction speed [mm/s], DOWNWARD when err > 0
   float velMmS = -gSettings.gain * err;
   if (velMmS >  gSettings.maxSpeed) velMmS =  gSettings.maxSpeed;
   if (velMmS < -gSettings.maxSpeed) velMmS = -gSettings.maxSpeed;
@@ -116,8 +116,8 @@ static void applyCorrection(float dt) {
   sFrac = deltaStepsF - (float)deltaSteps;
   if (deltaSteps == 0) return;
 
-  // Offsetbegrenzung relativ zur Höhe bei Schnittbeginn: nach oben maxOffset,
-  // nach unten nur maxDown (Schutz bei falscher Skalierung/Richtung: Düse nicht ins Blech)
+  // Offset limit relative to the height at the start of the cut: upward maxOffset,
+  // downward only maxDown (protection against wrong scaling/direction: nozzle not into the sheet)
   int32_t maxUp   = (int32_t)(gSettings.maxOffsetMm * gSettings.stepsPerMm);
   int32_t maxDown = (int32_t)(gSettings.maxDownMm * gSettings.stepsPerMm);
   int32_t rel    = sOffset - sOffsetAtStart;
@@ -145,10 +145,10 @@ static bool holdCleared() {
   }
 }
 
-// Wechsel auf FluidNC fehlgeschlagen/inkonsistent -> sicherer Zustand
+// Switch to FluidNC failed/inconsistent -> safe state
 static void muxError() {
   sMuxFault = true;
-  // physisch - FluidNC = Offset minus noch nicht ausgeführte Schritte
+  // physical - FluidNC = offset minus steps not yet executed
   sLostSteps = sOffset - StepEngine::distanceToGo();
   if (sLostSteps != 0)
     Serial.printf("WARNUNG: Z-Position weicht um %.2f mm von FluidNC ab - neu referenzieren!\n",
@@ -160,7 +160,7 @@ static void muxError() {
 }
 
 void loop200Hz() {
-  // Gemessene Zykluszeit (falls ein I2C-Timeout die Schleife verlängert hat)
+  // Measured cycle time (in case an I2C timeout made the loop longer)
   const uint32_t nowUs = micros();
   float dt = sLastLoopUs ? (nowUs - sLastLoopUs) * 1e-6f : 1.0f / (float)CONTROL_LOOP_HZ;
   sLastLoopUs = nowUs;
@@ -178,21 +178,21 @@ void loop200Hz() {
   const bool zQuiet = (now - sLastZActMs) >= MUX_QUIET_MS;
   const bool muxThc = StepEngine::muxIsThc();
 
-  // Plausibilität des Zählers: so viele Schritte in 5 ms sind unmöglich
+  // Counter plausibility: this many steps in 5 ms are impossible
   if (fn > FN_DELTA_MAX || fn < -FN_DELTA_MAX) {
     Serial.printf("FEHLER: FluidNC-Z-Delta %ld unplausibel\n", (long)fn);
     if (muxThc) { muxError(); return; }
     fn = 0;
   }
 
-  // Hardware-Rücklesen: Mux muss dort stehen, wo die Firmware ihn erwartet
+  // Hardware readback: the mux must be where the firmware expects it
   if (muxThc && !StepEngine::muxReadback()) {
     Serial.println(F("FEHLER: Mux-Rücklesen LOW bei THC-Betrieb"));
     muxError();
     return;
   }
 
-  // FluidNC-Schritte: bei Mux=THC weiterreichen, sonst nur mitbuchen
+  // FluidNC steps: pass on when mux=THC, otherwise only track them
   auto follow = [&](int32_t d) {
     if (d == 0) return;
     if (muxThc) StepEngine::moveRelative(d);
@@ -202,7 +202,7 @@ void loop200Hz() {
   switch (sState) {
     case ThcState::PASSTHROUGH:
       follow(fn);
-      if (sEnable && !sMuxFault) setState(ThcState::WAIT_ARC);   // verriegelter Fehler: THC bleibt aus
+      if (sEnable && !sMuxFault) setState(ThcState::WAIT_ARC);   // latched fault: THC stays off
       break;
 
     case ThcState::WAIT_ARC:
@@ -217,7 +217,7 @@ void loop200Hz() {
       if (!sArcOk)     { setState(ThcState::WAIT_ARC); break; }
       if (now - sStateSinceMs < gSettings.pierceDelayMs || !ArcSensor::healthy()) break;
       if (muxThc) {
-        // Rest-Offset aus dem vorigen Schnitt: Mux steht schon auf THC
+        // Residual offset from the previous cut: mux is already on THC
         sOffsetAtStart = sOffset;
         sXYref = 0.0f;
         setState(ThcState::ACTIVE);
@@ -230,7 +230,7 @@ void loop200Hz() {
           sXYref = 0.0f;
           setState(ThcState::ACTIVE);
         } else if (r == StepEngine::Switch::REFUSED) {
-          // SELECT-Pegel kommt am Mux nicht an -> THC bleibt aus
+          // SELECT level does not reach the mux -> THC stays off
           Serial.println(F("FEHLER: Mux-Umschaltung nicht rücklesbar (R12/R14/U2 prüfen)"));
           sMuxFault = true;
           setState(ThcState::PASSTHROUGH);
@@ -242,7 +242,7 @@ void loop200Hz() {
     case ThcState::HOLD:
       follow(fn);
       if (!sArcOk)  { setState(ThcState::RETRACT); break; }
-      if (!sEnable) { hold(HoldReason::ENABLE_OFF); break; }   // M63 im Schnitt: einfrieren
+      if (!sEnable) { hold(HoldReason::ENABLE_OFF); break; }   // M63 during the cut: freeze
       if (sState == ThcState::HOLD) {
         if (holdCleared()) setState(ThcState::ACTIVE);
       } else {
@@ -251,12 +251,12 @@ void loop200Hz() {
       break;
 
     case ThcState::RETRACT: {
-      // Offset < 0 (THC hat abgesenkt): sofort nach oben ausgleichen
+      // Offset < 0 (THC has lowered the torch): compensate upward immediately
       if (sOffset < 0) {
         StepEngine::moveRelative(-sOffset);
         sOffset = 0;
       }
-      // Offset > 0: Aufwärtsbewegung von FluidNC um den Offset kürzen
+      // Offset > 0: shorten FluidNC's upward move by the offset
       int32_t d = fn;
       if (d > 0 && sOffset > 0) {
         int32_t absorb = d < sOffset ? d : sOffset;
@@ -266,7 +266,7 @@ void loop200Hz() {
       if (d != 0) StepEngine::moveRelative(d);
       sFrac = 0.0f;
 
-      if (sEnable && sArcOk) { setState(ThcState::PIERCE_DELAY); break; }  // neuer Schnitt
+      if (sEnable && sArcOk) { setState(ThcState::PIERCE_DELAY); break; }  // new cut
       if (sOffset == 0 && zQuiet && StepEngine::distanceToGo() == 0) {
         bool amb = false;
         if (StepEngine::switchToFluidnc(amb) == StepEngine::Switch::OK) {
@@ -278,7 +278,7 @@ void loop200Hz() {
     }
   }
 
-  // Status-LED: an = ACTIVE, blinkend = WAIT/PIERCE/HOLD/RETRACT, aus = PASSTHROUGH
+  // Status LED: on = ACTIVE, blinking = WAIT/PIERCE/HOLD/RETRACT, off = PASSTHROUGH
   bool led;
   switch (sState) {
     case ThcState::ACTIVE:      led = true; break;

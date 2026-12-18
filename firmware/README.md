@@ -1,158 +1,161 @@
-# ESP32-THC Firmware
+# ESP32-THC firmware
 
-Torch Height Controller für Plasma-CNC — Hypertherm Powermax 45 SYNC + FluidNC (Corgi).
-Passend zur **THC-Platine Rev A** (`../pcb/`).
+Torch height controller for a plasma CNC — Hypertherm Powermax 45 SYNC + FluidNC (Corgi).
+Matches the **THC board Rev A** (`../pcb/`).
 
-## Bauen & Flashen
+## Build & flash
 
 ```bash
-# PlatformIO (VS Code-Erweiterung oder CLI)
-pio run                 # kompilieren
-pio run -t upload       # auf ESP32 DevKit flashen
-pio device monitor      # Statusausgabe (115200 Baud)
+# PlatformIO (VS Code extension or CLI)
+pio run                 # compile
+pio run -t upload       # flash to the ESP32 DevKit
+pio device monitor      # status output (115200 baud)
 ```
 
-## Dateien
+## Files
 
-| Datei | Inhalt |
+| File | Content |
 |---|---|
-| `include/thc_config.h` | **Pinbelegung** (Platine Rev A), Polarität, Regelfrequenzen |
-| `include/thc_settings.h` | Laufzeitparameter (NVS-gespeichert) |
-| `src/step_engine.cpp` | 40-kHz-Schrittgenerator (ISR, Q28-Festkomma), PCNT-Mitzählung Z/X/Y, Mux-Umschaltung |
-| `src/arc_sensor.cpp` | ADS1115 auf eigenem I2C-Bus (Wire1), Fehlererkennung, Filter |
-| `src/thc_controller.cpp` | Zustandsmaschine, P-Regler, Anti-Dive, Corner-Lock, Offset-Abbau |
-| `src/ui.cpp` | OLED + Drehencoder (GPIO-Interrupt), Einstellmenü |
-| `src/ui_draw.cpp` | Bildschirmaufbau (Hauptanzeige, Menü, Startbild), ohne Hardwarezugriff |
-| `src/main.cpp` | Setup, Tasks, Task-Watchdog |
-| `src/net.cpp` | WLAN, mDNS `thc-plasma.local`, WebSocket (Port 81) für Kerf |
-| `src/remote.cpp` | Protokoll für Kerf: Status als JSON, Einstellungen prüfen (ohne Hardwarezugriff, im PC-Test geprüft) |
-| `test_host/` | PC-Simulationstest und Test des Fernzugriff-Protokolls (siehe unten) |
+| `include/thc_config.h` | **Pinout** (board Rev A), polarity, control frequencies |
+| `include/thc_settings.h` | Runtime parameters (stored in NVS) |
+| `src/step_engine.cpp` | 40 kHz step generator (ISR, Q28 fixed point), PCNT step counting Z/X/Y, mux changeover |
+| `src/arc_sensor.cpp` | ADS1115 on its own I2C bus (Wire1), error detection, filter |
+| `src/thc_controller.cpp` | State machine, P controller, anti-dive, corner lock, offset removal |
+| `src/ui.cpp` | OLED + rotary encoder (GPIO interrupt), settings menu |
+| `src/ui_draw.cpp` | Screen layout (main screen, menu, splash screen), without hardware access |
+| `src/main.cpp` | Setup, tasks, task watchdog |
+| `src/net.cpp` | Wi-Fi, mDNS `thc-plasma.local`, WebSocket (port 81) for Kerf |
+| `src/remote.cpp` | Protocol for Kerf: status as JSON, settings validation (without hardware access, checked in the PC test) |
+| `test_host/` | PC simulation test and test of the remote access protocol (see below) |
 
-## Pinbelegung (Platine Rev A)
+## Pinout (board Rev A)
 
-| GPIO | Funktion | Bemerkung |
+| GPIO | Function | Note |
 |---|---|---|
-| 21 / 22 | I2C-Bus 0: OLED | über Bedienstecker J5 |
-| 18 / 19 | I2C-Bus 1: ADS1115 hinter ISO1540 | eigener Bus, nur Regelschleife |
-| 32 / 33 / 25 | Encoder A / B / Taster | 10k-Pullups R32–R34 auf der Platine; 10 nF optional am Bedienteil-Adapter (siehe `../Bedienteil.md`) |
-| 26 | THC-Enable (Opto) | aktiv low |
-| 27 | Arc-OK (Opto) | aktiv low |
-| 36 / 39 | Z-STEP / Z-DIR von FluidNC | 10k/20k-Teiler, PCNT Unit 0 |
-| 34 / 35 | X-STEP / Y-STEP von FluidNC | 10k/20k-Teiler, PCNT Unit 1/2 (Corner-Lock) |
-| 16 / 17 | Z-STEP / Z-DIR vom THC | zum Mux-Eingang B |
-| 4 | Mux SELECT | 10k-Pulldown (Grundstellung FluidNC) |
-| 13 | Mux-Rücklesen | tatsächlicher SELECT-Pegel |
-| 2 | Status-LED | onboard |
+| 21 / 22 | I2C bus 0: OLED | via control panel connector J5 |
+| 18 / 19 | I2C bus 1: ADS1115 behind ISO1540 | separate bus, control loop only |
+| 32 / 33 / 25 | Encoder A / B / button | 10k pullups R32–R34 on the board; 10 nF optional on the control panel adapter (see `../CONTROL_PANEL.md`) |
+| 26 | THC enable (opto) | active low |
+| 27 | Arc OK (opto) | active low |
+| 36 / 39 | Z-STEP / Z-DIR from FluidNC | 10k/20k divider, PCNT unit 0 |
+| 34 / 35 | X-STEP / Y-STEP from FluidNC | 10k/20k divider, PCNT unit 1/2 (corner lock) |
+| 16 / 17 | Z-STEP / Z-DIR from the THC | to mux input B |
+| 4 | Mux SELECT | 10k pulldown (default FluidNC) |
+| 13 | Mux read-back | actual SELECT level |
+| 2 | Status LED | onboard |
 
-## WLAN und Kerf (Konzept Stufe 2)
+## Wi-Fi and Kerf (concept stage 2)
 
-- **Aufteilung:** Regelschleife und Schritt-Timer auf **Core 1**, WLAN-Stack und Net-Task auf **Core 0**.
-  Ohne WLAN-Zugangsdaten bleibt das WLAN aus, und der THC verhält sich wie vorher.
-- **Einrichten** über die serielle Konsole (115200 Baud, Zeilenende LF):
-  `wifi <Name> <Passwort>` (Name mit Leerzeichen in Anführungszeichen), `wifi aus`, `wifi` zeigt den Zustand.
-  Der THC speichert und startet neu, aber nur im Zustand AUS.
-- **Schnittstelle:** `ws://thc-plasma.local:81/`, Textnachrichten mit flachem JSON (Details in `include/remote.h`):
-  - Status 10× pro Sekunde: Zustand, Hold-Grund, Spannung, Soll, Offset, EN/ARC, ADC/Mux-Fehler, RSSI.
-  - `{"cmd":"get","id":1}` liefert die Einstellungen.
-  - `{"cmd":"set","id":2,"targetVolts":128.5}` setzt Werte.
-- **Regeln für das Setzen:**
-  - Werte werden nur im Zustand **AUS** und bei geschlossenem Menü angenommen, sonst kommt eine Fehlerantwort.
-  - Es gilt alles oder nichts: Ist ein Wert ungültig, wird keiner übernommen.
-  - Gespeichert wird wie beim Menü erst im Zustand AUS.
-- **Über das Netz einstellbar** sind nur Prozessgrößen: Soll, Totband, Gain, Vmax, Pierce-Zeit, Max. hoch/runter,
-  Anti-Dive, Ecke. Die Kalibrierung (Schritte/mm, V-Skalierung, Beschleunigung) bleibt am Drehknopf.
-- **Noch am Gerät zu prüfen:**
-  - Läuft der Schritt-Timer auf Core 1 ohne Aussetzer, während das WLAN arbeitet?
-  - Hat das WLAN bei laufendem Plasma Empfang? Falls nicht: ESP32-Board mit externer Antenne (WROOM-32U)
-    im selben 30-Pin-Layout.
+- **Split:** control loop and step timer on **core 1**, Wi-Fi stack and net task on **core 0**.
+  Without Wi-Fi credentials, Wi-Fi stays off and the THC behaves as before.
+- **Setup** via the serial console (115200 baud, line ending LF):
+  `wifi <name> <password>` (name with spaces in quotes), `wifi aus` ("aus" = off), `wifi` shows the status.
+  The THC saves and restarts, but only in state AUS (off).
+- **Interface:** `ws://thc-plasma.local:81/`, text messages with flat JSON (details in `include/remote.h`):
+  - Status 10× per second: state, hold reason, voltage, target, offset, EN/ARC, ADC/mux error, RSSI.
+  - `{"cmd":"get","id":1}` returns the settings.
+  - `{"cmd":"set","id":2,"targetVolts":128.5}` sets values.
+- **Rules for setting values:**
+  - Values are only accepted in state **AUS** (off) and with the menu closed; otherwise an error response comes back.
+  - All or nothing: if one value is invalid, none is applied.
+  - As with the menu, saving only happens in state AUS (off).
+- **Adjustable over the network** are only process values: target, deadband, gain, Vmax, pierce time, max. up/down,
+  anti-dive, corner. Calibration (steps/mm, voltage scale, acceleration) stays on the knob.
+- **Still to be checked on the device:**
+  - Does the step timer on core 1 run without dropouts while Wi-Fi is active?
+  - Does Wi-Fi have reception while the plasma is running? If not: ESP32 board with external antenna (WROOM-32U)
+    in the same 30-pin layout.
 
-## Zustandsmaschine
+## State machine
+
+The state names are the German texts shown on the OLED: AUS = off, WARTE ARC = wait for arc, AKTIV = active,
+RUECKZUG = retract; hold reasons: EN = enable, DIVE = anti-dive, ECKE = corner, SPG = voltage, ADC = measurement error.
 
 ```
-AUS (Mux=FluidNC) --Enable--> WARTE ARC --Arc-OK--> PIERCE --Delay + Z ruhig--> AKTIV (Mux=THC)
-AKTIV <-> HOLD   (Grund: EN = M63 im Schnitt, DIVE, ECKE, SPG, ADC)
-AKTIV/HOLD --Bogen aus--> RUECKZUG --Offset 0 + Z ruhig--> AUS / WARTE ARC
-RUECKZUG --Enable + Arc (neuer Schnitt)--> PIERCE (Mux bleibt THC, Rest-Offset wird übernommen)
+AUS (Mux=FluidNC) --Enable--> WARTE ARC --Arc-OK--> PIERCE --Delay + Z idle--> AKTIV (Mux=THC)
+AKTIV <-> HOLD   (reason: EN = M63 during the cut, DIVE, ECKE, SPG, ADC)
+AKTIV/HOLD --arc off--> RUECKZUG --Offset 0 + Z idle--> AUS / WARTE ARC
+RUECKZUG --Enable + Arc (new cut)--> PIERCE (Mux stays THC, remaining offset is carried over)
 ```
 
-**Wichtige Verhaltensänderungen gegenüber der ersten Version:**
+**Important changes in behavior compared to the first version:**
 
-- **`M63` im Schnitt friert die Höhe ein** (HOLD EN) statt den Offset zurückzufahren. Vorher
-  konnte der Brenner bei positivem Offset ins Blech tauchen.
-- **Offset-Abbau nach Bogen-Aus ist richtungsabhängig:** Hat der THC abgesenkt (Offset < 0),
-  fährt er sofort hoch. Hat er angehoben (Offset > 0), fährt er **nie aktiv nach unten**,
-  sondern kürzt die nächste Aufwärtsbewegung von FluidNC (`G0 Z15` nach `M5`) um den Offset.
-  Bis dahin bleibt der Mux auf THC, und alle FluidNC-Z-Schritte werden weitergereicht.
-- **Mux-Umschaltung** erst, wenn Z seit 20 ms ruhig ist. Der SELECT-Pegel wird zurückgelesen.
-  Passt er nicht → Fehler `MUX!`, Mux auf FluidNC.
-- **PCNT-Grenzwert-Reset korrigiert** (vorher: Phantom-Sprung von ±32 767 Schritten). Zusätzlich
-  gilt ein Plausibilitätslimit: mehr als 4000 FluidNC-Schritte pro 5 ms → Fehler, Mux auf FluidNC.
-- **Drehencoder per GPIO-Interrupt:** Vorher belegte die ESP32Encoder-Bibliothek dieselbe
-  PCNT-Unit wie der Schrittzähler.
-- **Task-Watchdog:** Hängt die Regelschleife > 1 s, startet der ESP32 neu; der Pulldown auf der
-  Platine stellt den Mux dabei auf FluidNC.
-- **Mux-Fehler sind verriegelt:** Passt das Rücklesen nicht, schaltet die Firmware auf FluidNC zurück und
-  sperrt den THC, bis der Drehknopf **2 s gedrückt** wird (oder Neustart). Ging dabei eine Korrektur verloren,
-  zeigt das OLED „Z neu ref.!“ — dann Z neu referenzieren.
-- **Schrittgenerator ohne Pendeln:** Am Ziel mit weniger als einem Schritt Bremsweg hält er sofort an
-  (vorher pendelte er um ±1 Schritt; gefunden im unabhängigen Review, bestätigt im PC-Test).
-- **ADC-Überwachung:** Die Konfiguration des ADS1115 wird jede Sekunde zurückgelesen; startet er nach
-  einer Störung im Einzelmessungs-Modus, wird er neu initialisiert (bis dahin HOLD ADC).
-- **Grenze nach unten:** Der THC fährt höchstens `Max runter` (3 mm) unter die Höhe bei Schnittbeginn —
-  Schutz bei falscher Skalierung, falschem `DIR_UP_LEVEL` oder Fehlmessung.
-- **Menü nur bei THC aus;** Einstellungen werden erst am Menüende übernommen und beim Laden plausibilisiert.
-- **NVS-Speichern nur im Zustand AUS** (Flash-Writes stören sonst die Regelschleife).
-- Schrittrate des Generators intern auf 20 kHz begrenzt.
+- **`M63` during the cut freezes the height** (HOLD EN) instead of moving the offset back. Before,
+  the torch could dive into the sheet with a positive offset.
+- **Offset removal after arc off depends on direction:** if the THC has lowered (offset < 0),
+  it moves up immediately. If it has raised (offset > 0), it **never actively moves down**,
+  but shortens FluidNC's next upward move (`G0 Z15` after `M5`) by the offset.
+  Until then the mux stays on THC, and all FluidNC Z steps are passed on.
+- **Mux changeover** only once Z has been idle for 20 ms. The SELECT level is read back.
+  If it does not match → error `MUX!`, mux to FluidNC.
+- **PCNT limit reset corrected** (before: phantom jump of ±32,767 steps). In addition
+  there is a plausibility limit: more than 4000 FluidNC steps per 5 ms → error, mux to FluidNC.
+- **Rotary encoder via GPIO interrupt:** before, the ESP32Encoder library used the same
+  PCNT unit as the step counter.
+- **Task watchdog:** if the control loop hangs > 1 s, the ESP32 restarts; the pulldown on the
+  board sets the mux to FluidNC in the process.
+- **Mux errors are latched:** if the read-back does not match, the firmware switches back to FluidNC and
+  locks the THC until the knob is **held for 2 s** (or a restart). If a correction was lost in the process,
+  the OLED shows "Z neu ref.!" (re-reference Z) — then re-reference Z.
+- **Step generator without oscillation:** at the target, with less than one step of braking distance, it stops immediately
+  (before, it oscillated by ±1 step; found in the independent review, confirmed in the PC test).
+- **ADC monitoring:** the ADS1115 configuration is read back every second; if it restarts in
+  single-shot mode after interference, it is re-initialized (HOLD ADC until then).
+- **Downward limit:** the THC moves at most `Max runter` (max. down, 3 mm) below the height at the start of the cut —
+  protection against wrong scaling, wrong `DIR_UP_LEVEL` or a faulty measurement.
+- **Menu only when the THC is off;** settings are only applied at the end of the menu and checked for plausibility on load.
+- **NVS save only in state AUS** (off) (flash writes would otherwise disturb the control loop).
+- Step rate of the generator internally limited to 20 kHz.
 
-## Wichtige Parameter (Encoder-Menü oder `thc_settings.h`)
+## Important parameters (encoder menu or `thc_settings.h`)
 
-- **Sollspannung**: aus dem Hypertherm-Cut-Chart. Am Hauptbildschirm per Encoder (0,5-V-Schritte).
-- **Totband**: ±1,5 V Standard — verhindert Zappeln.
-- **Gain**: 0,35 mm/s pro Volt Abweichung — bei Schwingen verringern.
-- **Vmax**: max. Korrekturgeschwindigkeit des Reglers (12 mm/s).
-- **Accel**: Beschleunigung des Schrittgenerators (400 mm/s²). Sollte ≥ der Z-Beschleunigung in FluidNC sein.
-- **Max hoch / Max runter**: erlaubte Auslenkung ab Schnittbeginn (8 mm / 3 mm).
-- **Z-Eilg**: Geschwindigkeit, mit der FluidNC-Z-Bewegungen bei Mux = THC weitergereicht werden
-  (40 mm/s). Sollte ≥ der Z-Eilganggeschwindigkeit in FluidNC sein, sonst hinkt Z nach.
-- **Steps/mm Z**: MUSS identisch zum FluidNC-Wert der Z-Achse sein.
-- **V-Skal**: Teilerverhältnis gesamt. Hypertherm 50:1 × Vorteiler 2:1 = 100.
-- **Pierce [ms]**: zusätzliche Wartezeit des THC, gezählt ab *Enable UND Arc-OK* (also ab `M62`),
-  zusätzlich zum `G4` im G-Code.
-- **Steps/mm XY**: Schritte/mm der X/Y-Achse (beide gleich angenommen). **0 = Corner-Lock aus.**
-  Nur setzen, wenn X-/Y-STEP an X2.3/X2.4 angeschlossen sind!
-- **Ecke [%]**: Corner-Lock friert die Höhe ein, wenn die XY-Geschwindigkeit unter diesen Anteil
-  der höchsten Geschwindigkeit des aktuellen Schnitts fällt (Standard 80 %).
+- **Target voltage**: from the Hypertherm cut chart. On the main screen via the encoder (0.5 V steps).
+- **Totband** (deadband): ±1.5 V default — prevents jitter.
+- **Gain**: 0.35 mm/s per volt of deviation — reduce if it oscillates.
+- **Vmax**: max. correction speed of the controller (12 mm/s).
+- **Accel**: acceleration of the step generator (400 mm/s²). Should be ≥ the Z acceleration in FluidNC.
+- **Max hoch / Max runter** (max. up / max. down): allowed travel from the start of the cut (8 mm / 3 mm).
+- **Z-Eilg** (Z rapid): speed at which FluidNC Z moves are passed on while mux = THC
+  (40 mm/s). Should be ≥ the Z rapid speed in FluidNC, otherwise Z lags behind.
+- **Steps/mm Z**: MUST be identical to the FluidNC value of the Z axis.
+- **V-Skal** (voltage scale): total divider ratio. Hypertherm 50:1 × pre-divider 2:1 = 100.
+- **Pierce [ms]**: additional wait time of the THC, counted from *enable AND arc OK* (i.e. from `M62`),
+  on top of the `G4` in the G-code.
+- **Steps/mm XY**: steps/mm of the X/Y axis (both assumed equal). **0 = corner lock off.**
+  Only set it if X-/Y-STEP are connected to X2.3/X2.4!
+- **Ecke [%]** (corner): corner lock freezes the height when the XY speed drops below this fraction
+  of the highest speed of the current cut (default 80 %).
 
-## Anzeige
+## Display
 
-Zeile 1: Zustand (inkl. Hold-Grund), rechts `MUX!` bei Mux-Fehler.
-Unten: `EN`/`ARC`-Eingänge, `ADC!` bei Messfehler, `*` = Einstellungen werden gespeichert, sobald der THC aus ist.
-Serial-Log (alle 500 ms): Zustand, Spannung, Offset, XY-Geschwindigkeit, Mux Soll/Ist, Zahl der
-„uneindeutigen“ Umschaltungen (`amb`, sollte 0 bleiben).
+Line 1: state (incl. hold reason), on the right `MUX!` on a mux error.
+Bottom: `EN`/`ARC` inputs, `ADC!` on a measurement error, `*` = settings will be saved as soon as the THC is off.
+Serial log (every 500 ms): state, voltage, offset, XY speed, mux target/actual, number of
+"ambiguous" changeovers (`amb`, should stay 0).
 
-## Erstinbetriebnahme (Kurzfassung — Details im Baudokument)
+## First commissioning (short version — details in the build guide)
 
-1. Ohne Plasma: Enable per Hand, Arc-OK brücken, `AKTIV` abwarten, mit Netzteil am Messeingang
-   die Z-Reaktion prüfen (Richtung! `DIR_UP_LEVEL` ggf. drehen).
-2. Reset-Test: im Zustand `AKTIV` den ESP32 per EN-Taster resetten → Z muss sofort wieder
-   von FluidNC joggbar sein.
-3. Trockenlauf: FluidNC-Programm ohne Brenner, Mux-Umschaltung und `amb=0` beobachten,
-   Z-Position vor/nach identisch.
-4. Erster Schnitt mit konservativem Gain (0,2) und großem Totband (3 V).
+1. Without plasma: enable by hand, bridge arc OK, wait for `AKTIV` (active), with a power supply on the measurement input
+   check the Z reaction (direction! invert `DIR_UP_LEVEL` if needed).
+2. Reset test: in state `AKTIV` (active), reset the ESP32 with the EN button → Z must immediately be
+   joggable from FluidNC again.
+3. Dry run: FluidNC program without torch, watch the mux changeover and `amb=0`,
+   Z position identical before/after.
+4. First cut with conservative gain (0.2) and a wide deadband (3 V).
 
-## PC-Simulationstest
+## PC simulation test
 
-`test_host/` kompiliert die **echten** Dateien `step_engine.cpp` und `thc_controller.cpp` gegen nachgebildete
-ESP32-Hardware und simuliert FluidNC, den Multiplexer, den Z-Motor und ein Blech mit veränderlicher Höhe.
-Geprüft werden u. a.: Generator ohne Überschwingen/Pendeln, ebenes/steigendes/sinkendes Blech, M63 im Schnitt,
-Bogenabriss, Rest-Offset mit neuem Schnitt, PCNT-Überlauf im Rückzug, Anti-Dive, Corner-Lock, defekter Mux,
-Fehlerverriegelung, Grenze nach unten — und am Ende, dass FluidNC und Motor immer dieselbe Z-Position haben,
-ohne Störflanken und mit eingehaltenen Puls-/Richtungszeiten. Stand: 90 Prüfungen, 0 Fehler.
+`test_host/` compiles the **real** files `step_engine.cpp` and `thc_controller.cpp` against mocked
+ESP32 hardware and simulates FluidNC, the multiplexer, the Z motor and a sheet with varying height.
+Among other things it checks: generator without overshoot/oscillation, flat/rising/falling sheet, M63 during the cut,
+arc loss, remaining offset with a new cut, PCNT overflow during retract, anti-dive, corner lock, defective mux,
+error latching, downward limit — and at the end, that FluidNC and the motor always have the same Z position,
+without glitch edges and with pulse/direction timings met. Status: 90 checks, 0 failures.
 
 ```bash
-sh test_host/run_tests.sh      # braucht nur g++ (z. B. MinGW)
-sh test_host/ui_preview/run_ui_preview.sh   # OLED-Bildschirme als Bilder (nach einmal "pio run")
+sh test_host/run_tests.sh      # needs only g++ (e.g. MinGW)
+sh test_host/ui_preview/run_ui_preview.sh   # OLED screens as images (after one "pio run")
 ```
 
-Nicht abgedeckt (am Prüfstand mit Oszilloskop testen): echtes I2C-Verhalten, UI/Menü, Nebenläufigkeit der
-beiden Kerne, ein FluidNC-Schritt exakt im Umschaltmoment, Treiber-Mindestpulsbreiten.
+Not covered (test on the bench with an oscilloscope): real I2C behavior, UI/menu, concurrency of the
+two cores, a FluidNC step exactly at the moment of changeover, driver minimum pulse widths.

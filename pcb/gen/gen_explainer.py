@@ -1,7 +1,7 @@
 """
-Erzeugt THC_Platine_verstehen.html — die bebilderte Einsteiger-Erklärung der Platine.
-Platinenkarte aus den echten Bauteilpositionen (fp_boxes.json, aus THC.kicad_pcb exportiert).
-Aufruf: python gen/gen_explainer.py <fp_boxes.json> <ausgabe.html>
+Generates board_explained.html — the illustrated beginner's explanation of the board.
+Board map from the real part positions (fp_boxes.json, exported from THC.kicad_pcb).
+Usage: python gen/gen_explainer.py <fp_boxes.json> <output.html>
 """
 import html
 import json
@@ -14,131 +14,131 @@ import design  # noqa: E402
 E = html.escape
 boxes = json.load(open(sys.argv[1], encoding="utf-8"))
 
-# ------------------------------------------------------------------ Blöcke
+# ------------------------------------------------------------------ blocks
 BLOCKS = [
-    ("versorgung", "Versorgung", "--b1",
-     "Macht aus den 24 V der Maschine saubere 5 V für die ganze Platine.",
-     "Das Netzteil im Kleinen. Ein Schaltregler (U1) arbeitet wie ein sehr schnell ein- und ausgeschalteter Wasserhahn mit "
-     "Ausgleichsbehälter: Er gibt nur so viel Energie weiter, dass hinten genau 5 V herauskommen, und wird dabei kaum warm. "
-     "Er verträgt 6,5 bis 36 V am Eingang. Davor sitzen eine selbstrückstellende Sicherung und eine Diode, die bei falsch "
-     "gepolten Kabeln sperrt.",
-     "Ohne 5 V ist die grüne LED aus und die Weiche schaltet gar nichts mehr durch — dann steht auch die Z-Achse. "
-     "Deshalb hängt die Platine am Netzteil der Maschine: Ist die Maschine an, ist auch der THC versorgt."),
-    ("gehirn", "Gehirn (ESP32)", "--b2",
-     "Der Mikrocontroller: misst, rechnet und entscheidet 200-mal pro Sekunde, ob der Brenner höher oder tiefer muss.",
-     "Das ESP32-Board ist ein fertiger kleiner Computer mit USB-Anschluss. Es steckt in zwei Buchsenleisten und lässt sich ohne Löten "
-     "tauschen. Seine Ein- und Ausgänge vertragen nur 3,3 V — darum kommen alle Signale über Anpassungen (Pegelwandler, Optokoppler) zu ihm.",
-     "Stürzt das Programm ab, startet ein Wächter (Task-Watchdog) den ESP32 nach 1 s neu. Während des Neustarts zieht ein "
-     "Widerstand die Weiche automatisch auf FluidNC — die Maschine behält die Kontrolle über Z."),
-    ("pegel", "Pegelwandler", "--b3",
-     "Übersetzt die 5-V-Schrittsignale des Corgi in 3,3 V, damit der ESP32 mitzählen kann.",
-     "Je zwei Widerstände bilden einen Spannungsteiler — wie zwei Wasserrutschen hintereinander: Am Übergang ist noch ⅔ der Höhe übrig. "
-     "5 V × 20 kΩ / (10 kΩ + 20 kΩ) = 3,3 V. Die Originalleitung läuft unverändert weiter zur Weiche; der Teiler „hört nur mit“.",
-     "Fehlt ein Teiler, sieht der ESP32 die Schritte nicht und verliert die Übersicht über die Z-Position — er würde dann gar nicht "
-     "erst umschalten (Plausibilitätsprüfung)."),
-    ("weiche", "Weiche (Multiplexer)", "--b4",
-     "Entscheidet, wer den Z-Motor steuert: FluidNC (Normalfall) oder der THC (während des Schnitts).",
-     "Der Chip 74ACT157 ist ein elektronischer Umschalter wie eine Bahnweiche mit zwei Gleisen: Eingang A kommt vom Corgi, Eingang B "
-     "vom ESP32. Eine Steuerleitung (SELECT) stellt die Weiche. Ein 10-kΩ-Widerstand zieht sie wie eine Feder in die Grundstellung "
-     "„FluidNC“, sobald der ESP32 nichts sagt. Über R14 liest der ESP32 zurück, ob die Weiche wirklich umgestellt hat. "
-     "Zwei weitere Widerstände (R15, R30) halten die ESP32-Eingänge der Weiche auf einem festen Pegel, solange der ESP32 startet.",
-     "Das ist die wichtigste Sicherheitsfunktion: ESP32 aus, abgestürzt oder gezogen → Weiche steht auf FluidNC, die Maschine fährt Z "
-     "ganz normal. Ohne THC-Funktion, aber ohne Gefahr."),
-    ("eingaenge", "Signal-Eingänge", "--b5",
-     "Holen „THC freigeben“ (M62/M63) und „Bogen brennt“ (Arc-OK) sicher auf die Platine.",
-     "Optokoppler (PC817) sind kleine Lichtschranken in einem Gehäuse: Strom bringt eine LED zum Leuchten, das Licht schaltet auf der "
-     "anderen Seite einen Fototransistor. Zwischen beiden Seiten gibt es keinen Draht — Störungen und fremde Massen bleiben draußen. "
-     "Der Arc-OK-Kontakt im Plasmagerät lässt Strom durch zwei LEDs in Reihe: eine meldet an den ESP32, eine an den Corgi.",
-     "Fällt ein Signal weg, regelt der THC nicht (Freigabe fehlt) bzw. geht in den Rückzug (Bogen weg). FluidNC löst bei "
-     "Bogenabriss selbst einen Alarm aus."),
-    ("torch", "Brenner-Start", "--b6",
-     "Schließt auf Befehl von FluidNC (M3) den Startkontakt des Plasmageräts — und nur dann.",
-     "Hypertherm verlangt einen potenzialfreien Kontakt, also einen Schalter ohne eigene Spannung. Den liefert ein "
-     "Halbleiterrelais (PhotoMOS, U7): innen eine LED, die zwei MOSFET-Transistoren durchschaltet — ein Schalter ohne Mechanik "
-     "und ohne Kontaktabbrand. Davor sitzt ein kleiner Zeitfilter: Der Kondensator C6 muss sich erst über R20 aufladen, "
-     "bevor Strom durch die rote LED und den PhotoMOS fließt. Kurze Spitzen beim Hochfahren des Corgi reichen dafür nicht. "
-     "R21 entlädt den Kondensator wieder. Den Not-Aus schaltet man direkt in die Leitung zum Plasmagerät.",
-     "Ohne aktives Signal vom Corgi bleibt der Kontakt offen: Corgi aus, Kabel ab oder Neustart → kein Zünden. "
-     "Der Not-Aus in der Startleitung schaltet den Brenner unabhängig von der Platine ab."),
-    ("mess", "Messseite (isoliert)", "--b7",
-     "Misst die Lichtbogenspannung — elektrisch komplett getrennt vom Rest der Platine.",
-     "Das Plasmagerät liefert die Bogenspannung geteilt durch 50 (z. B. 130 V → 2,6 V). Diese Leitung hängt aber am Lichtbogen-Stromkreis "
-     "und darf nie mit der Masse der CNC verbunden werden. Darum hat die Messinsel unten rechts eine eigene Welt: eigene Masse (GND_ISO), "
-     "eigene Versorgung über einen Mini-Trafo (U8, isolierter DC/DC-Wandler mit 3,6 mm Abstand zwischen Ein- und Ausgang) "
-     "und einen Daten-Isolator (U10), der die Messwerte "
-     "magnetisch/kapazitiv über eine Isolationsbarriere reicht. Das ADS1115-Modul ist der eigentliche „Spannungsmesser“: "
-     "Er wandelt Spannung in Zahlen (16 Bit).",
-     "Ohne Messwert geht der THC in HOLD (Höhe einfrieren). Die Isolation schützt die ganze Steuerung, falls auf der Plasmaseite "
-     "etwas schiefgeht."),
-    ("bedien", "Bedienteil-Anschluss", "--b8",
-     "Verbindet Display und Drehknopf im Gehäusedeckel über ein Flachbandkabel.",
-     "Ein 10-poliger Wannenstecker (verpolungssicher durch die Nut). Drei 10-kΩ-Widerstände sorgen dafür, dass die Drehknopf-Leitungen "
-     "einen sauberen Ruhepegel haben, auch über ein längeres Kabel.",
-     "Ohne Bedienteil läuft der THC mit den gespeicherten Einstellungen weiter; nur Anzeige und Einstellen fehlen."),
-    ("klemmen", "Kabelklemmen", "--b9",
-     "Hier enden die Kabel zu Corgi, Z-Treiber, Plasmagerät und Not-Aus.",
-     "Schraubklemmen im Raster 5,08 mm. Links und unten alles Richtung Schaltschrank, rechts alles Richtung Plasmagerät — "
-     "so wie die Kabel im Gehäuse ankommen.",
-     "Die Belegung jeder Klemme steht im Bestückungsdruck und im Verdrahtungsatlas."),
+    ("versorgung", "Power supply", "--b1",
+     "Turns the 24 V of the machine into clean 5 V for the whole board.",
+     "A power supply in miniature. A switching regulator (U1) works like a tap that is turned on and off very fast, with a "
+     "buffer tank behind it: it passes on just enough energy that exactly 5 V comes out at the back, and it hardly gets warm doing so. "
+     "It accepts 6.5 to 36 V at the input. In front of it sit a resettable fuse and a diode that blocks if the wires are "
+     "connected the wrong way round.",
+     "Without 5 V the green LED is off and the switch passes nothing through at all — then the Z axis stops too. "
+     "That is why the board runs off the machine's power supply: when the machine is on, the THC is powered too."),
+    ("gehirn", "Brain (ESP32)", "--b2",
+     "The microcontroller: measures, calculates and decides 200 times per second whether the torch has to go up or down.",
+     "The ESP32 board is a small ready-made computer with a USB port. It plugs into two socket strips and can be swapped without "
+     "soldering. Its inputs and outputs only tolerate 3.3 V — that is why all signals reach it through adapters (level shifters, optocouplers).",
+     "If the program crashes, a watchdog (task watchdog) restarts the ESP32 after 1 s. During the restart a "
+     "resistor pulls the switch to FluidNC automatically — the machine keeps control of Z."),
+    ("pegel", "Level shifters", "--b3",
+     "Translate the 5 V step signals of the Corgi to 3.3 V so the ESP32 can count along.",
+     "Each pair of resistors forms a voltage divider — like two water slides one after the other: at the junction ⅔ of the height is left. "
+     "5 V × 20 kΩ / (10 kΩ + 20 kΩ) = 3.3 V. The original line carries on unchanged to the switch; the divider only “listens in”.",
+     "If a divider is missing, the ESP32 does not see the steps and loses track of the Z position — it would then not "
+     "switch over in the first place (plausibility check)."),
+    ("weiche", "Switch (multiplexer)", "--b4",
+     "Decides who controls the Z motor: FluidNC (normal case) or the THC (during the cut).",
+     "The 74ACT157 chip is an electronic changeover switch, like a railway point with two tracks: input A comes from the Corgi, input B "
+     "from the ESP32. A control line (SELECT) sets the switch. A 10 kΩ resistor pulls it like a spring into the default position "
+     "“FluidNC” as soon as the ESP32 says nothing. Through R14 the ESP32 reads back whether the switch really changed over. "
+     "Two more resistors (R15, R30) hold the ESP32 inputs of the switch at a fixed level while the ESP32 is starting up.",
+     "This is the most important safety feature: ESP32 off, crashed or unplugged → switch is on FluidNC, the machine moves Z "
+     "quite normally. Without the THC function, but without danger."),
+    ("eingaenge", "Signal inputs", "--b5",
+     "Bring “enable THC” (M62/M63) and “arc is on” (Arc OK) safely onto the board.",
+     "Optocouplers (PC817) are small light barriers in one package: current makes an LED light up, and the light switches a "
+     "phototransistor on the other side. There is no wire between the two sides — noise and foreign grounds stay outside. "
+     "The Arc OK contact in the plasma cutter lets current through two LEDs in series: one reports to the ESP32, one to the Corgi.",
+     "If a signal drops out, the THC does not regulate (enable missing) or goes into retract (arc gone). FluidNC raises "
+     "an alarm on its own when the arc is lost."),
+    ("torch", "Torch start", "--b6",
+     "Closes the start contact of the plasma cutter on command from FluidNC (M3) — and only then.",
+     "Hypertherm requires a potential-free contact, i.e. a switch without a voltage of its own. It is provided by a "
+     "solid-state relay (PhotoMOS, U7): inside, an LED that turns on two MOSFET transistors — a switch with no moving parts "
+     "and no contact wear. In front of it sits a small time filter: capacitor C6 first has to charge through R20 "
+     "before current flows through the red LED and the PhotoMOS. Short spikes while the Corgi powers up are not enough for that. "
+     "R21 discharges the capacitor again. The E-stop is wired directly into the line to the plasma cutter.",
+     "Without an active signal from the Corgi the contact stays open: Corgi off, cable off or restart → no firing. "
+     "The E-stop in the start line switches the torch off independently of the board."),
+    ("mess", "Measurement side (isolated)", "--b7",
+     "Measures the arc voltage — electrically completely separated from the rest of the board.",
+     "The plasma cutter supplies the arc voltage divided by 50 (e.g. 130 V → 2.6 V). But this line is tied to the arc circuit "
+     "and must never be connected to the ground of the CNC. That is why the measurement island at the bottom right has a world of its own: its own ground (GND_ISO), "
+     "its own supply through a mini transformer (U8, isolated DC/DC converter with 3.6 mm clearance between input and output) "
+     "and a data isolator (U10) that passes the readings "
+     "magnetically/capacitively across an isolation barrier. The ADS1115 module is the actual “voltmeter”: "
+     "it converts voltage into numbers (16 bits).",
+     "Without a reading the THC goes into HOLD (freeze height). The isolation protects the whole controller if something "
+     "goes wrong on the plasma side."),
+    ("bedien", "Control panel connector", "--b8",
+     "Connects the display and rotary knob in the enclosure lid through a ribbon cable.",
+     "A 10-pin boxed header (keyed so it cannot be plugged in the wrong way). Three 10 kΩ resistors make sure the rotary knob lines "
+     "have a clean idle level, even over a longer cable.",
+     "Without the control panel the THC keeps running with the saved settings; only display and adjustment are missing."),
+    ("klemmen", "Wire terminals", "--b9",
+     "This is where the cables to the Corgi, Z driver, plasma cutter and E-stop end.",
+     "Screw terminals with 5.08 mm pitch. Left and bottom everything towards the control cabinet, right everything towards the plasma cutter — "
+     "the way the cables arrive in the enclosure.",
+     "The pinout of every terminal is in the silkscreen and in the wiring atlas."),
 ]
 GROUP_TO_BLOCK = {"Versorgung": "versorgung", "ESP32": "gehirn", "Pegelwandler": "pegel", "Multiplexer": "weiche",
                   "Enable": "eingaenge", "Arc-OK": "eingaenge", "Torch-Start": "torch", "Messseite": "mess",
                   "Bedienteil": "bedien", "Anschlüsse": "klemmen"}
 
 ROLE = {
-    "X1": "Klemme für 24 V vom Maschinennetzteil",
-    "F1": "Rückstellende Sicherung: wird bei Kurzschluss hochohmig, nach dem Abkühlen leitet sie wieder",
-    "D1": "Verpolschutz: Diode als Einbahnstraße — falsch gepolt fließt nichts",
-    "C1": "Elko als Puffer vor dem Regler (fängt Spannungseinbrüche ab)",
-    "U1": "Schaltregler TSR 1-2450: 24 V → 5 V (Bauform wie ein 7805, wird aber kaum warm, verträgt bis 36 V)",
-    "C2": "Elko: glättet die 5 V", "C3": "Keramik-C: filtert schnelle Störungen auf den 5 V",
-    "C4": "Großer Elko nah am ESP32: liefert Stromspitzen (der ESP32 zieht kurzzeitig viel)",
-    "R1": "Vorwiderstand für die grüne LED (begrenzt den Strom auf ~3 mA)",
-    "D3": "Grüne LED: „5 V vorhanden“",
-    "J1": "Buchsenleiste für die linke ESP32-Stiftreihe",
-    "J2": "Buchsenleiste rechte Reihe (Boards mit 25,4 mm Reihenabstand)",
-    "J3": "Alternative rechte Reihe (Boards mit 22,86 mm) — nur J2 oder J3 bestücken",
-    "R2": "Teiler oben, Z-STEP", "R3": "Teiler unten, Z-STEP", "R4": "Teiler oben, Z-DIR", "R5": "Teiler unten, Z-DIR",
-    "R6": "Teiler oben, X-STEP (Ecken-Erkennung)", "R7": "Teiler unten, X-STEP",
-    "R8": "Teiler oben, Y-STEP (Ecken-Erkennung)", "R9": "Teiler unten, Y-STEP",
-    "U2": "Der Weichen-Chip 74ACT157 (4 Weichen in einem Gehäuse, 2 werden genutzt)",
-    "C5": "Abblock-Kondensator: kleiner Energiespeicher direkt am Chip gegen Spannungseinbrüche beim Schalten",
-    "R10": "33 Ω in der STEP-Leitung zum Treiber: dämpft Schwingungen auf dem Kabel",
-    "R11": "33 Ω in der DIR-Leitung zum Treiber",
-    "R12": "1 kΩ zwischen ESP32 und Weichen-Steuerung (Schutz)",
-    "R13": "10 kΩ „Rückholfeder“: zieht die Weiche auf FluidNC, wenn der ESP32 schweigt",
-    "R14": "1 kΩ Rückmeldeleitung: der ESP32 prüft, ob die Weiche wirklich umgestellt hat",
-    "R15": "47 kΩ Pulldown: hält den THC-Schritteingang der Weiche ruhig, solange der ESP32 startet",
-    "R30": "47 kΩ Pulldown: hält den THC-Richtungseingang der Weiche ruhig, solange der ESP32 startet",
-    "R16": "Vorwiderstand für die Optokoppler-LED (5 V → ~8 mA)",
-    "U4": "Optokoppler „THC freigeben“ (M62/M63)",
-    "R17": "Pull-up: hält den ESP32-Eingang auf 3,3 V, solange der Optokoppler nicht schaltet",
-    "R18": "180 Ω: begrenzt den Strom in der Arc-OK-Schleife auf ~14 mA — auch bei Kurzschluss im Kabel",
-    "U5": "Optokoppler „Bogen brennt“ → ESP32", "U6": "Optokoppler „Bogen brennt“ → Corgi",
-    "R19": "Pull-up für den Arc-OK-Eingang des ESP32",
-    "R20": "150 Ω: lädt den Startfilter C6 und begrenzt den LED-Strom (~8 mA)",
-    "C6": "100 µF Startfilter: erst nach ~15 ms Dauersignal fließt Strom — Störspitzen zünden nicht",
-    "R21": "4,7 kΩ: entlädt C6, damit der Filter auch nach dem Abschalten wieder wirkt",
-    "D11": "Rote LED: „Brenner-Start aktiv“ (liegt in Reihe mit der PhotoMOS-LED)",
-    "U7": "PhotoMOS-Halbleiterrelais TLP222A: potenzialfreier Schalter für den Startkreis des Plasmageräts",
-    "X7": "Klemme für die geteilte Bogenspannung (CPC 6/5, geschirmtes Kabel)",
-    "R24": "100 kΩ 1 %: obere Hälfte des 2:1-Teilers", "R25": "100 kΩ 1 %: untere Hälfte des 2:1-Teilers",
-    "C9": "10 nF: Tiefpass, glättet Störspitzen des Plasmas",
-    "U8": "Isolierter DC/DC-Wandler TMA 0505S: Mini-Trafo, überträgt Energie über die Isolationsgrenze (1000 V)",
-    "C10": "Abblock-C am Eingang des DC/DC", "C11": "Puffer-Elko hinter dem DC/DC",
-    "U9": "Spannungsregler 3,3 V für die Messseite (hält die Spannung stabil)",
-    "C12": "Elko am Reglerausgang (für die Stabilität des Reglers nötig)", "C13": "Abblock-C für das ADC-Modul",
-    "U10": "I²C-Isolator ISO1540: reicht die Messdaten über die Barriere, ohne Drahtverbindung",
-    "C14": "Abblock-C Isolator (Messseite)", "C15": "Abblock-C Isolator (ESP32-Seite)",
-    "R26": "Pull-up I²C-Datenleitung (Messseite)", "R27": "Pull-up I²C-Taktleitung (Messseite)",
-    "R28": "Pull-up I²C-Datenleitung (ESP32-Seite)", "R29": "Pull-up I²C-Taktleitung (ESP32-Seite)",
-    "J4": "Buchse für das ADS1115-Modul (der eigentliche Spannungsmesser, 16 Bit)",
-    "J5": "Wannenstecker für das Flachbandkabel zum Bedienteil",
-    "R32": "Pull-up Drehknopf Spur A", "R33": "Pull-up Drehknopf Spur B", "R34": "Pull-up Drehknopf-Taster",
-    "X2": "Klemme: Schrittsignale vom Corgi (Z, optional X/Y)",
-    "X3": "Klemme: Steuersignale vom/zum Corgi (Freigabe, Brennerstart, Arc-OK)",
-    "X4": "Klemme: Ausgang zum Z-Schrittmotortreiber",
-    "X5": "Klemme: Plasmagerät (Startkontakt CPC 3/4 — Not-Aus-Öffner in CPC 3, Arc-OK CPC 12/14)",
+    "X1": "Terminal for 24 V from the machine power supply",
+    "F1": "Resettable fuse: goes high-resistance on a short, conducts again after cooling down",
+    "D1": "Reverse polarity protection: diode as a one-way street — wired the wrong way round, nothing flows",
+    "C1": "Electrolytic as a buffer in front of the regulator (catches voltage dips)",
+    "U1": "Switching regulator TSR 1-2450: 24 V → 5 V (same package style as a 7805, but hardly gets warm, accepts up to 36 V)",
+    "C2": "Electrolytic: smooths the 5 V", "C3": "Ceramic cap: filters fast noise on the 5 V",
+    "C4": "Large electrolytic close to the ESP32: supplies current peaks (the ESP32 briefly draws a lot)",
+    "R1": "Series resistor for the green LED (limits the current to ~3 mA)",
+    "D3": "Green LED: “5 V present”",
+    "J1": "Socket strip for the left ESP32 pin row",
+    "J2": "Socket strip right row (boards with 25.4 mm row spacing)",
+    "J3": "Alternative right row (boards with 22.86 mm) — fit only J2 or J3",
+    "R2": "Divider top, Z-STEP", "R3": "Divider bottom, Z-STEP", "R4": "Divider top, Z-DIR", "R5": "Divider bottom, Z-DIR",
+    "R6": "Divider top, X-STEP (corner detection)", "R7": "Divider bottom, X-STEP",
+    "R8": "Divider top, Y-STEP (corner detection)", "R9": "Divider bottom, Y-STEP",
+    "U2": "The switch chip 74ACT157 (4 switches in one package, 2 are used)",
+    "C5": "Decoupling capacitor: small energy store right at the chip against voltage dips when switching",
+    "R10": "33 Ω in the STEP line to the driver: damps ringing on the cable",
+    "R11": "33 Ω in the DIR line to the driver",
+    "R12": "1 kΩ between ESP32 and switch control (protection)",
+    "R13": "10 kΩ “return spring”: pulls the switch to FluidNC when the ESP32 is silent",
+    "R14": "1 kΩ feedback line: the ESP32 checks whether the switch really changed over",
+    "R15": "47 kΩ pulldown: keeps the THC step input of the switch quiet while the ESP32 is starting up",
+    "R30": "47 kΩ pulldown: keeps the THC direction input of the switch quiet while the ESP32 is starting up",
+    "R16": "Series resistor for the optocoupler LED (5 V → ~8 mA)",
+    "U4": "Optocoupler “enable THC” (M62/M63)",
+    "R17": "Pull-up: holds the ESP32 input at 3.3 V while the optocoupler is not switching",
+    "R18": "180 Ω: limits the current in the Arc OK loop to ~14 mA — even with a short in the cable",
+    "U5": "Optocoupler “arc is on” → ESP32", "U6": "Optocoupler “arc is on” → Corgi",
+    "R19": "Pull-up for the Arc OK input of the ESP32",
+    "R20": "150 Ω: charges the start filter C6 and limits the LED current (~8 mA)",
+    "C6": "100 µF start filter: current only flows after ~15 ms of continuous signal — spikes do not fire the torch",
+    "R21": "4.7 kΩ: discharges C6 so that the filter works again after switching off",
+    "D11": "Red LED: “torch start active” (in series with the PhotoMOS LED)",
+    "U7": "PhotoMOS solid-state relay TLP222A: potential-free switch for the start circuit of the plasma cutter",
+    "X7": "Terminal for the divided arc voltage (CPC 6/5, shielded cable)",
+    "R24": "100 kΩ 1 %: upper half of the 2:1 divider", "R25": "100 kΩ 1 %: lower half of the 2:1 divider",
+    "C9": "10 nF: low-pass, smooths plasma spikes",
+    "U8": "Isolated DC/DC converter TMA 0505S: mini transformer, transfers energy across the isolation barrier (1000 V)",
+    "C10": "Decoupling cap at the DC/DC input", "C11": "Buffer electrolytic after the DC/DC",
+    "U9": "3.3 V voltage regulator for the measurement side (keeps the voltage stable)",
+    "C12": "Electrolytic at the regulator output (needed for regulator stability)", "C13": "Decoupling cap for the ADC module",
+    "U10": "I²C isolator ISO1540: passes the measurement data across the barrier without a wire connection",
+    "C14": "Decoupling cap isolator (measurement side)", "C15": "Decoupling cap isolator (ESP32 side)",
+    "R26": "Pull-up I²C data line (measurement side)", "R27": "Pull-up I²C clock line (measurement side)",
+    "R28": "Pull-up I²C data line (ESP32 side)", "R29": "Pull-up I²C clock line (ESP32 side)",
+    "J4": "Socket for the ADS1115 module (the actual voltmeter, 16 bits)",
+    "J5": "Boxed header for the ribbon cable to the control panel",
+    "R32": "Pull-up rotary knob track A", "R33": "Pull-up rotary knob track B", "R34": "Pull-up rotary knob push button",
+    "X2": "Terminal: step signals from the Corgi (Z, optional X/Y)",
+    "X3": "Terminal: control signals from/to the Corgi (enable, torch start, Arc OK)",
+    "X4": "Terminal: output to the Z stepper driver",
+    "X5": "Terminal: plasma cutter (start contact CPC 3/4 — E-stop NC contact in CPC 3, Arc OK CPC 12/14)",
 }
 
 parts_by_block = {b[0]: [] for b in BLOCKS}
@@ -154,11 +154,11 @@ for p in design.PARTS:
     part_block[p["ref"]] = blk
     parts_by_block[blk].append(p["ref"])
 missing = [r for r in part_block if r not in ROLE]
-assert not missing, "Rolle fehlt: %s" % missing
+assert not missing, "Role missing: %s" % missing
 
-# ------------------------------------------------------------------ Platinenkarte (SVG)
+# ------------------------------------------------------------------ board map (SVG)
 W, H = design.BOARD_W, design.BOARD_H
-svg = ['<svg id="board" viewBox="-2 -2 %.0f %.0f" role="img" aria-label="Platine von oben, Bauteile farbig nach Funktionsblock">' % (W + 4, H + 4)]
+svg = ['<svg id="board" viewBox="-2 -2 %.0f %.0f" role="img" aria-label="Board from above, parts coloured by function block">' % (W + 4, H + 4)]
 svg.append('<rect x="0" y="0" width="%.0f" height="%.0f" rx="2" class="pcb"/>' % (W, H))
 svg.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" class="isozone"/>' %
            (design.MOAT_X[1], design.MOAT_Y[1], W - design.MOAT_X[1], H - design.MOAT_Y[1]))
@@ -167,7 +167,7 @@ svg.append('<path d="M%.1f %.1f V%.1f M%.1f %.1f H%.1f" class="moat"/>' %
 for ref in ["H1", "H2", "H3", "H4", "H5"]:
     b = boxes[ref]
     svg.append('<circle cx="%.1f" cy="%.1f" r="1.6" class="hole"/>' % (b["x"] + b["w"] / 2, b["y"] + b["h"] / 2))
-# große Bauteile zuerst, kleine obendrauf
+# large parts first, small ones on top
 order = sorted(part_block, key=lambda r: -(boxes[r]["w"] * boxes[r]["h"]))
 for ref in order:
     b = boxes[ref]
@@ -179,9 +179,9 @@ for ref in order:
                   dict((x[0], x[2]) for x in BLOCKS)[blk]))
     fs = 1.9 if min(b["w"], b["h"]) > 5 else 1.4
     svg.append('<text x="%.2f" y="%.2f" font-size="%.1f">%s</text></g>' % (b["x"] + b["w"] / 2, b["y"] + b["h"] / 2 + fs * 0.35, fs, ref))
-svg.append('<text x="%.1f" y="%.1f" class="zonelabel">ISOLIERTE MESSINSEL</text>' % (design.MOAT_X[1] + 1.5, H - 1.5))
-svg.append('<text x="1.5" y="-0.4" class="edge">← Schaltschrank</text>')
-svg.append('<text x="%.1f" y="-0.4" class="edge" text-anchor="end">Plasmagerät →</text>' % W)
+svg.append('<text x="%.1f" y="%.1f" class="zonelabel">ISOLATED MEASUREMENT ISLAND</text>' % (design.MOAT_X[1] + 1.5, H - 1.5))
+svg.append('<text x="1.5" y="-0.4" class="edge">← control cabinet</text>')
+svg.append('<text x="%.1f" y="-0.4" class="edge" text-anchor="end">plasma cutter →</text>' % W)
 svg.append("</svg>")
 board_svg = "\n".join(svg)
 
@@ -195,4 +195,4 @@ template = open(os.path.join(os.path.dirname(__file__), "explainer_template.html
 out = (template.replace("{{BOARD_SVG}}", board_svg).replace("{{CHIPS}}", chips)
        .replace("{{DATA}}", json.dumps(data, ensure_ascii=False)).replace("{{TOTAL}}", str(total)))
 open(sys.argv[2], "w", encoding="utf-8").write(out)
-print("geschrieben:", sys.argv[2], "Bauteile:", total)
+print("written:", sys.argv[2], "parts:", total)

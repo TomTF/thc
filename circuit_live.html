@@ -1,9 +1,10 @@
-<title>THC-Schaltung live</title>
+<html lang="en">
+<title>THC circuit live</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: Messplatz-Optik. Je Funktionsblock eine Karte: Schalter oben, Schaltplan, daneben die Rechnung. */
+/* Layout: test bench look. One card per function block: switches at the top, schematic, the calculation next to it. */
 :root{
   --bg:#ECF0EF; --surface:#FFFFFF; --sunk:#F4F7F6; --ink:#14211E; --muted:#596964; --line:#C7D1CE;
   --accent:#B5612B; --flow:#E3A12A; --ext:#7D8C88;
@@ -82,7 +83,7 @@ section.block > *, .body > *{min-width:0}
 .read dd b{color:var(--accent); font-weight:600}
 .read .say{font-size:14px; line-height:1.5}
 
-/* SVG-Bausteine */
+/* SVG building blocks */
 svg .w{fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round}
 svg .v0{stroke:var(--v0)} svg .v1{stroke:var(--v1)} svg .v3{stroke:var(--v3)} svg .v5{stroke:var(--v5)} svg .v24{stroke:var(--v24)} svg .vhi{stroke:var(--vhi)}
 svg .data{fill:none; stroke:var(--muted); stroke-width:1.6; stroke-dasharray:5 4}
@@ -117,54 +118,54 @@ svg .chart-thr{stroke:var(--v5); stroke-width:1.2; stroke-dasharray:4 3}
 footer{font-size:13px; color:var(--muted)}
 </style>
 
-<button type="button" class="themebtn" id="themebtn" aria-label="Farbschema umschalten"><span id="themelabel">Dunkel</span></button>
+<button type="button" class="themebtn" id="themebtn" aria-label="Switch colour scheme"><span id="themelabel">Dark</span></button>
 
 <div class="wrap">
 <header>
-  <div class="eyebrow">ESP32-THC · Platine Rev A · Schaltung zum Anfassen</div>
-  <h1>THC-Schaltung live</h1>
-  <p class="lead">Jeder Block der Platine als verdrahteter Schaltplan. Schalte Signale um, verschiebe Regler und sieh zu, wo Strom fließt, welche Spannung an jeder Leitung liegt und wie sich das aus den Widerständen ergibt.</p>
-  <div class="legend" aria-label="Legende">
-    <span>Leitungsfarbe = Spannung gegen Masse:</span>
+  <div class="eyebrow">ESP32 THC · Board Rev A · Hands-on circuit</div>
+  <h1>THC circuit live</h1>
+  <p class="lead">Every block of the board as a wired schematic. Toggle signals, move sliders and watch where current flows, what voltage each line carries and how that follows from the resistors.</p>
+  <div class="legend" aria-label="Legend">
+    <span>Wire colour = voltage to ground:</span>
     <span class="sw"><i style="background:var(--v0)"></i>≈ 0 V</span>
-    <span class="sw"><i style="background:var(--v1)"></i>0,5–2 V</span>
-    <span class="sw"><i style="background:var(--v3)"></i>≈ 3,3 V</span>
+    <span class="sw"><i style="background:var(--v1)"></i>0.5–2 V</span>
+    <span class="sw"><i style="background:var(--v3)"></i>≈ 3.3 V</span>
     <span class="sw"><i style="background:var(--v5)"></i>≈ 5 V</span>
     <span class="sw"><i style="background:var(--v24)"></i>8–40 V</span>
-    <span class="sw"><i style="background:var(--vhi)"></i>über 40 V</span>
-    <span class="sw"><i class="dots"></i>Punkte = Strom (schneller = mehr)</span>
+    <span class="sw"><i style="background:var(--vhi)"></i>above 40 V</span>
+    <span class="sw"><i class="dots"></i>Dots = current (faster = more)</span>
   </div>
-  <p class="note">Alle Werte sind gerechnete Gleichstromwerte mit typischen Bauteildaten (LED-Flussspannungen, Wirkungsgrad des Reglers usw.). Mit dem Messgerät können sie leicht abweichen. Gestrichelte Kästen sind Geräte außerhalb der Platine.</p>
-  <nav class="toc" aria-label="Blöcke">
-    <a href="#versorgung">Versorgung</a><a href="#pegel">Pegelwandler</a><a href="#weiche">Weiche</a><a href="#freigabe">Freigabe</a>
-    <a href="#start">Brenner-Start</a><a href="#arcok">Arc-OK</a><a href="#mess">Messseite</a><a href="#bedien">Bedienteil</a>
+  <p class="note">All values are calculated DC values with typical part data (LED forward voltages, regulator efficiency etc.). Your meter may read slightly different values. Dashed boxes are devices outside the board.</p>
+  <nav class="toc" aria-label="Blocks">
+    <a href="#versorgung">Power supply</a><a href="#pegel">Level shifter</a><a href="#weiche">Switch</a><a href="#freigabe">Enable</a>
+    <a href="#start">Torch start</a><a href="#arcok">Arc OK</a><a href="#mess">Measurement side</a><a href="#bedien">Control panel</a>
   </nav>
 </header>
 <main class="wrap" id="blocks"></main>
-<footer>Bauteilnamen wie im Schaltplan THC Rev A (R1 … U10). Annahmen: LED rot 2,0 V, grün 2,1 V, Infrarot im Optokoppler 1,2 V, Schottkydiode 0,4 V, Regler-Wirkungsgrad 85 %, Z-Treiber-Eingang 270 Ω + Optokoppler.</footer>
+<footer>Part names as in the THC Rev A schematic (R1 … U10). Assumptions: LED red 2.0 V, green 2.1 V, infrared in the optocoupler 1.2 V, Schottky diode 0.4 V, regulator efficiency 85 %, Z driver input 270 Ω + optocoupler.</footer>
 </div>
 
 <script>
-// ---------------------------------------------------------------- Theme-Schalter
+// ---------------------------------------------------------------- Theme switch
 (function(){
   var KEY='thc-live-theme', root=document.documentElement, btn=document.getElementById('themebtn'), lab=document.getElementById('themelabel');
   function dark(){ var t=root.getAttribute('data-theme'); if(t==='dark')return true; if(t==='light')return false;
     return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches; }
-  function render(){ lab.textContent = dark() ? 'Hell' : 'Dunkel'; }
+  function render(){ lab.textContent = dark() ? 'Light' : 'Dark'; }
   try{ var s=localStorage.getItem(KEY); if(s==='light'||s==='dark') root.setAttribute('data-theme', s); }catch(e){}
   btn.addEventListener('click', function(){ var n=dark()?'light':'dark'; root.setAttribute('data-theme', n); try{localStorage.setItem(KEY,n)}catch(e){} render(); });
   if(window.matchMedia){ var mq=matchMedia('(prefers-color-scheme: dark)'); if(mq.addEventListener) mq.addEventListener('change', render); }
   render();
 })();
 
-// ---------------------------------------------------------------- Zahlen
-const num=(x,d)=>x.toFixed(d).replace('.',',');
+// ---------------------------------------------------------------- Numbers
+const num=(x,d)=>x.toFixed(d);
 function fV(v){ if(Math.abs(v)<0.005) v=0; const a=Math.abs(v); return num(v, a>=100?0:a>=10?1:2)+' V'; }
 function fI(m){ const a=Math.abs(m); if(a<0.0005) return '0 µA'; if(a<1){ const u=a*1000; return num(u, u<10?1:0)+' µA'; }
   return num(a, a<10?2:a<100?1:0)+' mA'; }
 function fP(mw){ const a=Math.abs(mw); return a<1 ? num(a*1000,0)+' µW' : num(a, a<10?1:0)+' mW'; }
 
-// ---------------------------------------------------------------- SVG-Bausteine
+// ---------------------------------------------------------------- SVG building blocks
 const P=pts=>'M'+pts.map(p=>p[0]+' '+p[1]).join(' L ');
 function vc(v){ if(v==null) return 'v0'; const a=Math.abs(v); return a<0.45?'v0':a<2.2?'v1':a<4.2?'v3':a<8?'v5':a<40?'v24':'vhi'; }
 function dur(mA){ return Math.max(0.2, 2.6-0.6*Math.log10(Math.max(mA*1000,1))).toFixed(2); }
@@ -173,7 +174,7 @@ function flow(pts, mA){ if(mA==null || Math.abs(mA)<0.0008) return ''; const pp=
 function W(pts, v, mA){ return `<path class="w ${vc(v)}" d="${P(pts)}"/>`+flow(pts,mA); }
 function T(x,y,s,cls='',anchor='start'){ return `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}">${s}</text>`; }
 function dot(x,y){ return `<circle cx="${x}" cy="${y}" r="3.2" class="symf"/>`; }
-// Widerstand (europäisch). o='h': Anschlüsse (x±20,y). o='v': (x,y±20). mA positiv = links→rechts bzw. oben→unten
+// Resistor (European symbol). o='h': terminals (x±20,y). o='v': (x,y±20). mA positive = left→right or top→bottom
 function R(x,y,o,name,val,mA,live,side){
   let s='';
   if(o==='h'){ s+=`<path class="lead" d="M${x-20} ${y} H${x-12} M${x+12} ${y} H${x+20}"/><rect class="part" x="${x-12}" y="${y-5.5}" width="24" height="11" rx="1"/>`;
@@ -183,7 +184,7 @@ function R(x,y,o,name,val,mA,live,side){
     s+=T(tx,y-6,name,'nm',an)+T(tx,y+8,val,'val',an); if(live) s+=T(tx,y+22,live,'lv',an); }
   return s;
 }
-// LED / Diode. o='v': Anode oben (x,y-20), Kathode unten (x,y+20). o='h': Anode links.
+// LED / diode. o='v': anode at the top (x,y-20), cathode at the bottom (x,y+20). o='h': anode on the left.
 function D(x,y,o,name,val,on,col,mA,isLed,side){
   let s='', tri, bar, arr='';
   if(o==='v'){ s+=`<path class="lead" d="M${x} ${y-20} V${y-7} M${x} ${y+7} V${y+20}"/>`;
@@ -201,7 +202,7 @@ function D(x,y,o,name,val,on,col,mA,isLed,side){
     else { s+=T(x,y+22,name,'nm','middle')+T(x,y+35,val,'val','middle'); } }
   return s;
 }
-// Kondensator senkrecht: Anschlüsse (x,y±16)
+// Capacitor, vertical: terminals (x,y±16)
 function Cap(x,y,name,val,mA,polar,live){
   let s=`<path class="lead" d="M${x} ${y-16} V${y-3} M${x} ${y+3} V${y+16}"/><path class="sym" d="M${x-10} ${y-3} H${x+10}"/>`;
   s+= polar ? `<path class="sym" d="M${x-10} ${y+3.5} H${x+10}" stroke-width="3.2"/><text x="${x-14}" y="${y-5}" class="small">+</text>` : `<path class="sym" d="M${x-10} ${y+3} H${x+10}"/>`;
@@ -216,25 +217,25 @@ function Box(x,y,w,h,title,sub,cls='ic'){ let s=`<rect x="${x}" y="${y}" width="
   if(title) s+=T(x+8,y+16,title,'nm'); if(sub) s+=T(x+8,y+30,sub,'small'); return s; }
 function Ext(x,y,w,h,title,lines){ let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" class="ext"/>`+T(x+8,y+16,title,'ext');
   (lines||[]).forEach((l,i)=>{ s+=T(x+8,y+31+i*14,l,'small'); }); return s; }
-// Spannungsquelle (Kreis), Anschlüsse oben/unten
+// Voltage source (circle), terminals top/bottom
 function Src(x,y,label,on){ return `<circle cx="${x}" cy="${y}" r="14" class="part"/><path class="sym" d="M${x} ${y-7} v6 M${x-3} ${y-4} h6 M${x-3} ${y+5} h6"/>`+T(x,y+30,label,'small','middle'); }
-// Schalter senkrecht zwischen (x,y1) und (x,y2) oder waagrecht
+// Switch, vertical between (x,y1) and (x,y2), or horizontal
 function Sw(x1,y1,x2,y2,closed){ const vert = x1===x2; let lever;
   if(closed) lever=`M${x1} ${y1} L${x2} ${y2}`;
   else lever = vert ? `M${x1} ${y1} L${x1+12} ${y2-6}` : `M${x1} ${y1} L${x2-6} ${y1-12}`;
   return `<path class="sym" d="${lever}"/><circle cx="${x1}" cy="${y1}" r="2.6" class="symf"/><circle cx="${x2}" cy="${y2}" r="2.6" class="pin"/>`; }
-// Fototransistor senkrecht: Kollektor oben (x,y1), Emitter unten (x,y2)
+// Phototransistor, vertical: collector at the top (x,y1), emitter at the bottom (x,y2)
 function Tr(x,y1,y2,on){ const m=(y1+y2)/2; return `<path class="sym" d="M${x} ${y1} V${m-14} L${x-14} ${m-6} M${x-14} ${m-12} V${m+12} M${x-14} ${m+6} L${x} ${m+14} V${y2}"/>`+
   `<path class="symf" d="M${x} ${m+14} l-6.5 -1.2 l3.6 -4.8z"/>`+(on?`<path class="sym" d="M${x-26} ${m-8} l7 5 M${x-26} ${m+2} l7 5" stroke="var(--led-ir)"/>`:''); }
 function Iso(x,y1,y2){ return `<path class="iso" d="M${x} ${y1} V${y2}"/>`; }
 function svg(h, inner, label){ return `<svg viewBox="0 0 720 ${h}" role="img" aria-label="${label}">${inner}</svg>`; }
 function rows(list){ return '<dl>'+list.map(r=>`<div class="row"><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')+'</dl>'; }
 
-// ---------------------------------------------------------------- Zustand
+// ---------------------------------------------------------------- State
 const S={ vin:24, corgiZ:true, load:'0', sel:'hiz', espStep:true, en:true, torch:false, arc:false, varc:120, encA:false, encB:false, encSW:false };
 const VF={ red:2.0, green:2.1, ir:1.2, schottky:0.4 };
 
-// ---------------------------------------------------------------- Rechenmodell je Block
+// ---------------------------------------------------------------- Calculation model per block
 function calcMux(){
   const espActive = S.sel!=='hiz';
   const vStepEsp = espActive && S.espStep ? 3.3 : 0;
@@ -243,7 +244,7 @@ function calcMux(){
   const vIn = S.corgiZ ? 5 : 0;
   const src = useEsp ? vStepEsp : vIn;
   const high = src > 2.0;
-  const iDrv = high ? (4.75-VF.ir)/(33+270) : 0;               // mA bei Volt/Ohm*1000 -> unten *1000
+  const iDrv = high ? (4.75-VF.ir)/(33+270) : 0;               // mA with volts/ohms*1000 -> *1000 below
   return { espActive, vStepEsp, vSel, useEsp, vIn, high, iDrv:iDrv*1000, vOut: high?4.75:0, vPul: high?4.75-iDrv*33:0,
            iSel: S.sel==='high' ? 3.3/11 : 0, iR15: vStepEsp/47 };
 }
@@ -251,7 +252,7 @@ function calcArc(){ return { i: S.arc ? (5-VF.ir-VF.ir)/0.18 : 0 }; } // mA
 function calcSupply(){
   const mux=calcMux(), arc=calcArc();
   const iLed=(5-VF.green)/1.0;                                    // mA, R1 = 1 kΩ
-  const loads=[['ESP32-DevKit (WLAN aus)',80],['Messseite (U8 TMA 0505S)',35],['Multiplexer U2',1],['Z-Treiber-Eingang',mux.iDrv],['Arc-OK-Kette (R18, U5, U6)',arc.i]];
+  const loads=[['ESP32 DevKit (WiFi off)',80],['Measurement side (U8 TMA 0505S)',35],['Multiplexer U2',1],['Z driver input',mux.iDrv],['Arc OK chain (R18, U5, U6)',arc.i]];
   const iLoad=loads.reduce((a,b)=>a+b[1],0), i5=iLoad+iLed;
   let iIn=5*i5/(0.85*(S.vin-VF.schottky));
   for(let k=0;k<4;k++){ const vReg=S.vin-iIn*0.00077-VF.schottky; iIn=5*i5/(0.85*vReg); }
@@ -259,14 +260,14 @@ function calcSupply(){
   return { iLed, loads, iLoad, i5, iIn, vF, v24 };
 }
 
-// ---------------------------------------------------------------- Brenner-Start: Zeitlupen-Simulation
+// ---------------------------------------------------------------- Torch start: slow-motion simulation
 const TS={ vc:0, t:0, hist:[], running:false, ignAt:null, lastToggle:0 };
 const TORCH={ R20:150, R21:4700, C:100e-6, Vf:VF.red+VF.ir, Rd:20 };
 function torchCurrents(vc, vs){ const iR20=(vs-vc)/TORCH.R20, iR21=vc/TORCH.R21, iLed=Math.max(0,(vc-TORCH.Vf)/TORCH.Rd); return {iR20,iR21,iLed,iC:iR20-iR21-iLed}; }
 function torchStep(dtMs){ const vs=S.torch?5:0; const n=Math.max(1,Math.ceil(dtMs/0.02)), h=dtMs/n/1000;
   for(let k=0;k<n;k++){ const c=torchCurrents(TS.vc,vs); TS.vc+=c.iC/TORCH.C*h; } TS.t+=dtMs; }
 function torchStart(){ TS.t=0; TS.hist=[[0,TS.vc]]; TS.ignAt=null; if(TS.running) return; TS.running=true; let last=performance.now();
-  const SLOW=100; // 1 ms Schaltung = 100 ms Bildschirm
+  const SLOW=100; // 1 ms circuit = 100 ms screen
   function tick(now){ const dReal=Math.min(64, now-last); last=now; const dSim=dReal/SLOW;
     torchStep(dSim); TS.hist.push([TS.t,TS.vc]);
     const c=torchCurrents(TS.vc, S.torch?5:0); if(S.torch && TS.ignAt==null && c.iLed*1000>1) TS.ignAt=TS.t;
@@ -274,213 +275,213 @@ function torchStart(){ TS.t=0; TS.hist=[[0,TS.vc]]; TS.ignAt=null; if(TS.running
     if(TS.t<60) requestAnimationFrame(tick); else TS.running=false; }
   requestAnimationFrame(tick); }
 
-// ---------------------------------------------------------------- Blöcke
+// ---------------------------------------------------------------- Blocks
 const BLOCKS=[];
 function block(id, title, tag, intro, controls, draw){ BLOCKS.push({id,title,tag,intro,controls,draw}); }
 
-// A Versorgung
-block('versorgung','Versorgung 24 V → 5 V','X1 · F1 · D1 · C1 · U1 · C2–C4 · R1 · D3',
- 'Aus den 24 V der Maschine macht der Schaltregler U1 saubere 5 V. Die Sicherung F1 und die Diode D1 schützen vor Kurzschluss und Verpolung.',
- ()=>`<label class="rng" for="vin">Eingangsspannung <input type="range" id="vin" min="8" max="36" step="1" value="${S.vin}"><output id="vin-o">${S.vin} V</output></label>`,
+// A Power supply
+block('versorgung','Power supply 24 V → 5 V','X1 · F1 · D1 · C1 · U1 · C2–C4 · R1 · D3',
+ 'The switching regulator U1 turns the 24 V of the machine into clean 5 V. The fuse F1 and the diode D1 protect against shorts and reverse polarity.',
+ ()=>`<label class="rng" for="vin">Input voltage <input type="range" id="vin" min="8" max="36" step="1" value="${S.vin}"><output id="vin-o">${S.vin} V</output></label>`,
  ()=>{ const r=calcSupply();
-  let g=Ext(4,36,40,180,'')+`<text x="24" y="130" class="ext" text-anchor="middle" transform="rotate(-90 24 130)">Netzteil 24 V</text>`;
-  g+=W([[60,60],[90,60]],S.vin,r.iIn)+R(110,60,'h','F1','PTC 0,5 A',r.iIn,fI(r.iIn))+W([[130,60],[160,60]],r.vF,r.iIn);
+  let g=Ext(4,36,40,180,'')+`<text x="24" y="130" class="ext" text-anchor="middle" transform="rotate(-90 24 130)">Power supply 24 V</text>`;
+  g+=W([[60,60],[90,60]],S.vin,r.iIn)+R(110,60,'h','F1','PTC 0.5 A',r.iIn,fI(r.iIn))+W([[130,60],[160,60]],r.vF,r.iIn);
   g+=D(180,60,'h','D1','1N5819',true,'',r.iIn,false)+W([[200,60],[250,60]],r.v24,r.iIn)+W([[250,60],[300,60]],r.v24,r.iIn);
   g+=dot(250,60)+W([[250,60],[250,104]],r.v24)+Cap(250,120,'C1','47 µF',0,true)+W([[250,136],[250,200]],0);
   g+=Box(300,36,90,74,'U1','TSR 1-2450')+T(305,82,'Vin','small')+T(385,82,'Vout','small','end')+T(345,104,'GND','small','middle');
   g+=W([[390,60],[415,60]],5,r.i5)+W([[415,60],[465,60]],5,r.i5)+W([[465,60],[515,60]],5,r.i5)+W([[515,60],[565,60]],5,r.i5)+W([[565,60],[670,60]],5,r.iLoad);
   [[415,'C2','22 µF',true],[465,'C3','100 nF',false],[515,'C4','100 µF',true]].forEach(c=>{ g+=dot(c[0],60)+W([[c[0],60],[c[0],104]],5)+Cap(c[0],120,c[1],c[2],0,c[3])+W([[c[0],136],[c[0],200]],0); });
-  g+=dot(565,60)+W([[565,60],[565,74]],5,r.iLed)+R(565,94,'v','R1','1 kΩ',r.iLed,fI(r.iLed))+W([[565,114],[565,128]],VF.green,r.iLed)+D(565,148,'v','D3','grün',true,'green',r.iLed,true)+W([[565,168],[565,200]],0,r.iLed);
-  g+=W([[670,60],[670,92]],5,r.iLoad)+Box(628,92,86,80,'Verbraucher','an 5 V')+T(636,140,fI(r.iLoad),'lv')+W([[670,172],[670,200]],0,r.iLoad);
+  g+=dot(565,60)+W([[565,60],[565,74]],5,r.iLed)+R(565,94,'v','R1','1 kΩ',r.iLed,fI(r.iLed))+W([[565,114],[565,128]],VF.green,r.iLed)+D(565,148,'v','D3','green',true,'green',r.iLed,true)+W([[565,168],[565,200]],0,r.iLed);
+  g+=W([[670,60],[670,92]],5,r.iLoad)+Box(628,92,86,80,'Loads','on 5 V')+T(636,140,fI(r.iLoad),'lv')+W([[670,172],[670,200]],0,r.iLoad);
   g+=W([[670,200],[565,200]],0,r.iLoad)+W([[565,200],[345,200]],0,r.i5)+W([[345,200],[60,200]],0,r.iIn)+W([[345,200],[345,110]],0,r.i5-r.iIn);
   g+=dot(345,200)+dot(565,200)+[415,465,515,250].map(x=>dot(x,200)).join('');
   g+=Term(60,60,'X1 +',null)+Term(60,200,'X1 −',null);
-  g+=T(205,48,fV(r.v24),'vt')+T(395,48,'5,00 V','vt')+T(70,218,'0 V (GND)','vt');
-  return { svg: svg(240,g,'Versorgung'), read: rows([
-    ['Strom aus dem Netzteil', `I = 5 V × ${fI(r.i5)} / (85 % × ${fV(r.v24)}) = <b>${fI(r.iIn)}</b>`],
-    ['Spannung nach F1 und D1', `${fV(S.vin)} − ${fI(r.iIn)} × 0,77 Ω − 0,4 V = <b>${fV(r.v24)}</b>`],
-    ['Betriebs-LED D3', `(5 V − 2,1 V) / 1 kΩ = <b>${fI(r.iLed)}</b>`],
-    ['Last an 5 V', r.loads.map(l=>`${l[0]}: ${fI(l[1])}`).join('<br>')+`<br>Summe mit LED: <b>${fI(r.i5)}</b>`],
-    ['Warum weniger Strom rein als raus?', `<span class="say">Der Schaltregler tauscht Spannung gegen Strom: ${fV(r.v24)} × ${fI(r.iIn)} ≈ 5 V × ${fI(r.i5)} / 0,85. Ein linearer 7805 würde dagegen die vollen ${fI(r.i5)} aufnehmen und ${num((r.v24-5)*r.i5/1000,1)} W verheizen.</span>`]
+  g+=T(205,48,fV(r.v24),'vt')+T(395,48,'5.00 V','vt')+T(70,218,'0 V (GND)','vt');
+  return { svg: svg(240,g,'Power supply'), read: rows([
+    ['Current from the power supply', `I = 5 V × ${fI(r.i5)} / (85 % × ${fV(r.v24)}) = <b>${fI(r.iIn)}</b>`],
+    ['Voltage after F1 and D1', `${fV(S.vin)} − ${fI(r.iIn)} × 0.77 Ω − 0.4 V = <b>${fV(r.v24)}</b>`],
+    ['Power LED D3', `(5 V − 2.1 V) / 1 kΩ = <b>${fI(r.iLed)}</b>`],
+    ['Load on 5 V', r.loads.map(l=>`${l[0]}: ${fI(l[1])}`).join('<br>')+`<br>Total with LED: <b>${fI(r.i5)}</b>`],
+    ['Why less current in than out?', `<span class="say">The switching regulator trades voltage for current: ${fV(r.v24)} × ${fI(r.iIn)} ≈ 5 V × ${fI(r.i5)} / 0.85. A linear 7805, on the other hand, would draw the full ${fI(r.i5)} and burn ${num((r.v24-5)*r.i5/1000,1)} W as heat.</span>`]
   ])}; });
 
-// B Pegelwandler
-block('pegel','Schrittsignale vom Corgi + Pegelwandler','X2 · R2 · R3 (Z-STEP; Z-DIR, X-STEP, Y-STEP gleich)',
- 'Der Corgi liefert 5 V, der ESP32 verträgt höchstens 3,6 V. Der Spannungsteiler R2/R3 teilt das Signal auf ⅔. Zum Multiplexer geht das Signal unverändert.',
+// B Level shifter
+block('pegel','Step signals from the Corgi + level shifter','X2 · R2 · R3 (Z-STEP; Z-DIR, X-STEP, Y-STEP the same)',
+ 'The Corgi supplies 5 V, the ESP32 tolerates 3.6 V at most. The voltage divider R2/R3 divides the signal to ⅔. The signal goes to the multiplexer unchanged.',
  ()=>`<button class="tgl" id="corgiZ" aria-pressed="${S.corgiZ}"><span class="k"></span>Corgi Z-STEP: ${S.corgiZ?'5 V':'0 V'}</button>
- <div class="seg" role="group" aria-label="Zusätzliche Last am Knoten"><span>Testlast am Knoten</span>${[['0','keine'],['100','100 kΩ'],['20','20 kΩ'],['10','10 kΩ']].map(o=>`<button data-load="${o[0]}" aria-pressed="${S.load===o[0]}">${o[1]}</button>`).join('')}</div>`,
+ <div class="seg" role="group" aria-label="Additional load on the node"><span>Test load on the node</span>${[['0','none'],['100','100 kΩ'],['20','20 kΩ'],['10','10 kΩ']].map(o=>`<button data-load="${o[0]}" aria-pressed="${S.load===o[0]}">${o[1]}</button>`).join('')}</div>`,
  ()=>{ const vs=S.corgiZ?5:0, rl=+S.load, r3=20, rp = rl ? r3*rl/(r3+rl) : r3;
   const vn=vs*rp/(10+rp), i2=(vs-vn)/10, i3=vn/20, il=rl?vn/rl:0;
   let g=Ext(4,30,52,190,'Corgi',[])+Src(30,135,vs?'5 V':'0 V')+W([[30,121],[30,70],[120,70]],vs,i2)+W([[30,149],[30,200],[120,200]],0,-i2);
-  g+=W([[120,70],[140,70]],vs,i2)+dot(140,70)+W([[140,70],[140,30],[250,30]],vs)+`<path class="symf" d="M250 30 l-8 -4 v8z"/>`+T(258,34,'zum Multiplexer (U2 Pin 2), volle 5 V','small');
+  g+=W([[120,70],[140,70]],vs,i2)+dot(140,70)+W([[140,70],[140,30],[250,30]],vs)+`<path class="symf" d="M250 30 l-8 -4 v8z"/>`+T(258,34,'to the multiplexer (U2 pin 2), full 5 V','small');
   g+=W([[140,70],[180,70]],vs,i2)+R(200,70,'h','R2','10 kΩ',i2,fI(i2))+W([[220,70],[300,70]],vn,i2)+dot(300,70);
   g+=W([[300,70],[300,100]],vn,i3)+R(300,120,'v','R3','20 kΩ',i3,fI(i3))+W([[300,140],[300,200]],0,i3);
-  if(rl){ g+=W([[300,70],[380,70]],vn,il)+dot(380,70)+W([[380,70],[380,100]],vn,il)+R(380,120,'v','Testlast',fR(rl),il,fI(il))+W([[380,140],[380,200]],0,il); }
-  g+=W([[rl?380:300,70],[470,70]],vn,0)+Box(470,46,140,52,'ESP32 GPIO36','Eingang, ≈ 0 µA')+T(420,60,fV(vn),'vt','middle');
+  if(rl){ g+=W([[300,70],[380,70]],vn,il)+dot(380,70)+W([[380,70],[380,100]],vn,il)+R(380,120,'v','Test load',fR(rl),il,fI(il))+W([[380,140],[380,200]],0,il); }
+  g+=W([[rl?380:300,70],[470,70]],vn,0)+Box(470,46,140,52,'ESP32 GPIO36','input, ≈ 0 µA')+T(420,60,fV(vn),'vt','middle');
   if(rl) g+=W([[380,200],[300,200]],0,il);
   g+=W([[300,200],[120,200]],0,i2)+dot(300,200);
   g+=Term(120,70,'X2.1 Z-STEP','l')+Term(120,200,'X2.5 GND','l');
-  return { svg: svg(240,g,'Pegelwandler'), read: rows([
-    ['Strom durch R2 und R3 (in Reihe)', `I = ${fV(vs)} / (10 kΩ + ${rl?fR(rp)+' (R3 ∥ Last)':'20 kΩ'}) = <b>${fI(i2)}</b>`],
-    ['Spannung am Knoten ZSTEP_3V', `U = I × ${rl?fR(rp):'20 kΩ'} = ${fV(vs)} × ${rl?fR(rp):'20 kΩ'} / ${fR(10+rp)} = <b>${fV(vn)}</b>`],
-    ['Spannung über R2', `${fV(vs)} − ${fV(vn)} = <b>${fV(vs-vn)}</b>`],
-    ['Was der ESP32 sieht', vs ? (vn>2.5?`<b>HIGH</b> (über 2,5 V)`:vn>0.8?`<b>unsicher</b>: zwischen 0,8 und 2,5 V`:`<b>LOW</b>`) : '<b>LOW</b>'],
-    ['Warum der Eingang nicht stört', `<span class="say">Der ESP32-Eingang hängt parallel zu R3, nimmt aber praktisch keinen Strom. Probier eine Testlast: Mit 20 kΩ parallel sind unten nur noch 10 kΩ, der Knoten fällt auf 2,5 V.</span>`]
+  return { svg: svg(240,g,'Level shifter'), read: rows([
+    ['Current through R2 and R3 (in series)', `I = ${fV(vs)} / (10 kΩ + ${rl?fR(rp)+' (R3 ∥ load)':'20 kΩ'}) = <b>${fI(i2)}</b>`],
+    ['Voltage at node ZSTEP_3V', `U = I × ${rl?fR(rp):'20 kΩ'} = ${fV(vs)} × ${rl?fR(rp):'20 kΩ'} / ${fR(10+rp)} = <b>${fV(vn)}</b>`],
+    ['Voltage across R2', `${fV(vs)} − ${fV(vn)} = <b>${fV(vs-vn)}</b>`],
+    ['What the ESP32 sees', vs ? (vn>2.5?`<b>HIGH</b> (above 2.5 V)`:vn>0.8?`<b>uncertain</b>: between 0.8 and 2.5 V`:`<b>LOW</b>`) : '<b>LOW</b>'],
+    ['Why the input does not disturb', `<span class="say">The ESP32 input is in parallel with R3, but draws practically no current. Try a test load: with 20 kΩ in parallel only 10 kΩ remain at the bottom, and the node drops to 2.5 V.</span>`]
   ])}; });
 function fR(k){ return k>=1 ? num(k, k%1?1:0)+' kΩ' : num(k*1000,0)+' Ω'; }
 
-// C Weiche
-block('weiche','Weiche: Multiplexer für Z-STEP','U2 74ACT157 · R10 · R12 · R13 · R14 · R15 · X4',
- 'Der Multiplexer U2 entscheidet, wer den Z-Motor steuert: der Corgi (Eingang I0) oder der ESP32 (I1). Ohne aktives Signal vom ESP32 zieht R13 den Steuereingang S auf 0 V, dann fährt immer FluidNC.',
- ()=>`<div class="seg" role="group" aria-label="ESP32 GPIO4 (SEL_ESP)"><span>ESP32 GPIO4</span>${[['hiz','im Reset'],['low','LOW'],['high','HIGH']].map(o=>`<button data-sel="${o[0]}" aria-pressed="${S.sel===o[0]}">${o[1]}</button>`).join('')}</div>
+// C Switch
+block('weiche','Switch: multiplexer for Z-STEP','U2 74ACT157 · R10 · R12 · R13 · R14 · R15 · X4',
+ 'The multiplexer U2 decides who controls the Z motor: the Corgi (input I0) or the ESP32 (I1). Without an active signal from the ESP32, R13 pulls the control input S to 0 V, and then FluidNC always drives.',
+ ()=>`<div class="seg" role="group" aria-label="ESP32 GPIO4 (SEL_ESP)"><span>ESP32 GPIO4</span>${[['hiz','in reset'],['low','LOW'],['high','HIGH']].map(o=>`<button data-sel="${o[0]}" aria-pressed="${S.sel===o[0]}">${o[1]}</button>`).join('')}</div>
  <button class="tgl" id="corgiZ2" aria-pressed="${S.corgiZ}"><span class="k"></span>Corgi Z-STEP: ${S.corgiZ?'5 V':'0 V'}</button>
- <button class="tgl" id="espStep" aria-pressed="${S.espStep}"><span class="k"></span>ESP32 Z-STEP: ${S.espStep?'3,3 V':'0 V'}</button>`,
+ <button class="tgl" id="espStep" aria-pressed="${S.espStep}"><span class="k"></span>ESP32 Z-STEP: ${S.espStep?'3.3 V':'0 V'}</button>`,
  ()=>{ const m=calcMux(), vRb=m.vSel;
   let g=Ext(4,92,78,210,'ESP32',[]);
   g+=T(60,124,'GPIO16','small','end')+T(60,204,'GPIO4','small','end')+T(60,274,'GPIO13','small','end')+T(60,300,'GND','small','end');
-  g+=`<path class="symf" d="M300 70 l-8 -4 v8z"/>`+W([[100,70],[292,70]],m.vIn)+T(100,62,'ZSTEP_IN vom Corgi','small');
+  g+=`<path class="symf" d="M300 70 l-8 -4 v8z"/>`+W([[100,70],[292,70]],m.vIn)+T(100,62,'ZSTEP_IN from the Corgi','small');
   g+=W([[82,120],[200,120]],m.vStepEsp,m.iR15)+dot(200,120)+W([[200,120],[300,120]],m.vStepEsp)+W([[200,120],[200,140]],m.vStepEsp,m.iR15)+R(200,160,'v','R15','47 kΩ',m.iR15,m.espActive?fI(m.iR15):'',null)+W([[200,180],[200,186]],0,m.iR15)+Gnd(200,186);
   g+=W([[82,200],[100,200]],m.vSel===0&&!m.espActive?0:(S.sel==='high'?3.3:0),m.iSel)+R(120,200,'h','R12','1 kΩ',m.iSel)+W([[140,200],[300,200]],m.vSel,m.iSel)+dot(160,200)+dot(230,200);
   g+=W([[230,200],[230,230]],m.vSel,m.iSel)+R(230,250,'v','R13','10 kΩ',m.iSel,fI(m.iSel))+W([[230,270],[230,310]],0,m.iSel);
   g+=W([[160,200],[160,225]],m.vSel,0)+R(160,245,'v','R14','1 kΩ',0,null,'l')+W([[160,265],[160,270],[82,270]],vRb,0);
   g+=Box(300,26,120,204,'U2','74ACT157')+T(306,74,'I0','small')+T(306,124,'I1','small')+T(306,204,'S','small')+T(414,99,'Za','small','end')+T(360,224,'GND','small','middle');
   g+=`<path class="sym" d="M326 ${m.useEsp?120:70} L394 95" stroke-width="2.4"/><circle cx="326" cy="70" r="2.6" class="${m.useEsp?'pin':'symf'}"/><circle cx="326" cy="120" r="2.6" class="${m.useEsp?'symf':'pin'}"/><circle cx="394" cy="95" r="2.6" class="symf"/>`;
-  g+=T(330,160,m.useEsp?'Weg: ESP32':'Weg: Corgi','lv');
+  g+=T(330,160,m.useEsp?'Path: ESP32':'Path: Corgi','lv');
   g+=W([[420,95],[450,95]],m.vOut,m.iDrv)+R(470,95,'h','R10','33 Ω',m.iDrv,fI(m.iDrv))+W([[490,95],[560,95]],m.vPul,m.iDrv);
-  g+=Ext(580,40,134,200,'Z-Treiber',['PUL+ / PUL−']);
-  g+=W([[560,95],[640,95],[640,115]],m.vPul,m.iDrv)+R(640,135,'v','intern','270 Ω',m.iDrv)+W([[640,155],[640,165]],m.high?VF.ir:0,m.iDrv)+D(640,185,'v','','',m.high,'ir',m.iDrv,true)+W([[640,205],[640,215],[560,215]],0,m.iDrv);
+  g+=Ext(580,40,134,200,'Z driver',['PUL+ / PUL−']);
+  g+=W([[560,95],[640,95],[640,115]],m.vPul,m.iDrv)+R(640,135,'v','internal','270 Ω',m.iDrv)+W([[640,155],[640,165]],m.high?VF.ir:0,m.iDrv)+D(640,185,'v','','',m.high,'ir',m.iDrv,true)+W([[640,205],[640,215],[560,215]],0,m.iDrv);
   g+=W([[560,215],[560,310]],0,m.iDrv)+W([[560,310],[360,310]],0,m.iDrv)+W([[360,310],[360,230]],0,m.iDrv)+dot(360,310);
   g+=W([[230,310],[40,310],[40,302]],0,m.iSel)+W([[360,310],[230,310]],0,0)+dot(230,310);
   g+=Term(560,95,'X4.1 PUL','r')+Term(560,215,'X4.3 GND','r')+T(250,192,'SEL '+fV(m.vSel),'vt');
   return { svg: svg(330,g,'Multiplexer'), read: rows([
-    ['Steuereingang S (SEL)', S.sel==='high' ? `3,3 V × 10 kΩ / (1 kΩ + 10 kΩ) = <b>${fV(m.vSel)}</b> → über 2,0 V = HIGH` : S.sel==='low' ? `ESP32 zieht auf <b>0 V</b> → LOW` : `ESP32 hochohmig, R13 zieht auf <b>0 V</b> → LOW (Fail-Safe)`],
-    ['Durchgeschaltet', m.useEsp ? '<b>I1 = ESP32</b> (THC regelt)' : '<b>I0 = Corgi</b> (FluidNC fährt)'],
-    ['Strom in den Z-Treiber', m.high ? `(4,75 V − 1,2 V) / (33 Ω + 270 Ω) = <b>${fI(m.iDrv)}</b>` : '<b>0 µA</b> (Ausgang LOW)'],
-    ['Pulldown R15', m.espActive ? `${fV(m.vStepEsp)} / 47 kΩ = <b>${fI(m.iR15)}</b>` : `ESP32 im Reset: R15 hält den Eingang auf <b>0 V</b>`],
-    ['Rücklesen über R14', `<span class="say">GPIO13 misst über R14 die tatsächliche Spannung an S. So merkt die Firmware, wenn die Weiche nicht umschaltet. Durch R14 fließt praktisch kein Strom.</span>`]
+    ['Control input S (SEL)', S.sel==='high' ? `3.3 V × 10 kΩ / (1 kΩ + 10 kΩ) = <b>${fV(m.vSel)}</b> → above 2.0 V = HIGH` : S.sel==='low' ? `ESP32 pulls to <b>0 V</b> → LOW` : `ESP32 high impedance, R13 pulls to <b>0 V</b> → LOW (fail-safe)`],
+    ['Passed through', m.useEsp ? '<b>I1 = ESP32</b> (THC regulates)' : '<b>I0 = Corgi</b> (FluidNC drives)'],
+    ['Current into the Z driver', m.high ? `(4.75 V − 1.2 V) / (33 Ω + 270 Ω) = <b>${fI(m.iDrv)}</b>` : '<b>0 µA</b> (output LOW)'],
+    ['Pulldown R15', m.espActive ? `${fV(m.vStepEsp)} / 47 kΩ = <b>${fI(m.iR15)}</b>` : `ESP32 in reset: R15 holds the input at <b>0 V</b>`],
+    ['Reading back via R14', `<span class="say">GPIO13 measures the actual voltage at S through R14. That way the firmware notices when the switch does not change over. Practically no current flows through R14.</span>`]
   ])}; });
 
-// D Freigabe
-block('freigabe','Freigabe vom Corgi (M62/M63)','X3.1/2 · R16 · U4 PC817 · R17',
- 'Der Corgi schaltet mit M62 P0 einen 5-V-Ausgang ein. Der Strom bringt die Infrarot-LED im Optokoppler U4 zum Leuchten, der Fototransistor auf der anderen Seite zieht GPIO26 auf 0 V. Zwischen beiden Seiten gibt es keine elektrische Verbindung.',
- ()=>`<button class="tgl" id="en" aria-pressed="${S.en}"><span class="k"></span>Corgi User-Out 0: ${S.en?'an (5 V)':'aus'}</button>`,
+// D Enable
+block('freigabe','Enable from the Corgi (M62/M63)','X3.1/2 · R16 · U4 PC817 · R17',
+ 'With M62 P0 the Corgi switches on a 5 V output. The current makes the infrared LED in optocoupler U4 light up, and the phototransistor on the other side pulls GPIO26 to 0 V. There is no electrical connection between the two sides.',
+ ()=>`<button class="tgl" id="en" aria-pressed="${S.en}"><span class="k"></span>Corgi user out 0: ${S.en?'on (5 V)':'off'}</button>`,
  ()=>{ const vs=S.en?5:0, iL=S.en?(5-VF.ir)/0.47:0, vIn=S.en?0.15:3.3, iO=S.en?(3.3-0.15)/10:0;
   let g=Ext(4,30,52,190,'Corgi',[])+Src(30,125,vs?'5 V':'0 V')+W([[30,111],[30,60],[120,60]],vs,iL)+W([[30,139],[30,180],[120,180]],0,-iL);
   g+=W([[120,60],[150,60]],vs,iL)+R(170,60,'h','R16','470 Ω',iL,fI(iL))+W([[190,60],[270,60],[270,100]],S.en?VF.ir:0,iL)+D(270,120,'v','','',S.en,'ir',iL,true)+W([[270,140],[270,180],[120,180]],0,iL);
-  g+=Box(240,36,140,170,'U4 PC817')+Iso(310,50,200)+T(316,196,'getrennt','small');
+  g+=Box(240,36,140,170,'U4 PC817')+Iso(310,50,200)+T(316,196,'isolated','small');
   g+=Tr(360,80,160,S.en);
-  g+=Sup(480,30,'+3,3 V')+R(480,50,'v','R17','10 kΩ',iO,fI(iO))+W([[480,70],[480,80]],vIn,iO)+W([[480,80],[380,80],[360,80]],vIn,iO)+dot(480,80)+W([[480,80],[580,80]],vIn)+Box(580,56,130,50,'ESP32 GPIO26',vIn<1?'liest LOW = frei':'liest HIGH = gesperrt');
+  g+=Sup(480,30,'+3.3 V')+R(480,50,'v','R17','10 kΩ',iO,fI(iO))+W([[480,70],[480,80]],vIn,iO)+W([[480,80],[380,80],[360,80]],vIn,iO)+dot(480,80)+W([[480,80],[580,80]],vIn)+Box(580,56,130,50,'ESP32 GPIO26',vIn<1?'reads LOW = enabled':'reads HIGH = locked');
   g+=W([[360,160],[480,160],[480,200]],0,iO)+Gnd(480,200);
   g+=Term(120,60,'X3.1 EN+','l')+Term(120,180,'X3.2 EN−','l')+T(500,98,fV(vIn),'vt');
-  return { svg: svg(240,g,'Freigabe'), read: rows([
-    ['Strom durch die LED in U4', S.en ? `(5 V − 1,2 V) / 470 Ω = <b>${fI(iL)}</b>` : '<b>0 µA</b>'],
-    ['GPIO26', S.en ? `Transistor leitet, Knoten ≈ <b>0,15 V</b> → LOW` : `nur R17 nach 3,3 V → <b>3,3 V</b> → HIGH`],
-    ['Strom durch R17', S.en ? `(3,3 V − 0,15 V) / 10 kΩ = <b>${fI(iO)}</b>` : '<b>0 µA</b>'],
-    ['Warum ein Optokoppler?', `<span class="say">Die Masse des Corgi und die Masse der Platine bleiben getrennt. Störungen auf dem Kabel kommen so nicht in den ESP32.</span>`]
+  return { svg: svg(240,g,'Enable'), read: rows([
+    ['Current through the LED in U4', S.en ? `(5 V − 1.2 V) / 470 Ω = <b>${fI(iL)}</b>` : '<b>0 µA</b>'],
+    ['GPIO26', S.en ? `transistor conducts, node ≈ <b>0.15 V</b> → LOW` : `only R17 to 3.3 V → <b>3.3 V</b> → HIGH`],
+    ['Current through R17', S.en ? `(3.3 V − 0.15 V) / 10 kΩ = <b>${fI(iO)}</b>` : '<b>0 µA</b>'],
+    ['Why an optocoupler?', `<span class="say">The ground of the Corgi and the ground of the board stay separate. That way noise on the cable does not get into the ESP32.</span>`]
   ])}; });
 
-// E Brenner-Start
-block('start','Brenner-Start mit Startfilter','X3.3/4 · R20 · C6 · R21 · D11 · U7 PhotoMOS · X5.1/2',
- 'Der Corgi-Ausgang lädt über R20 den Kondensator C6. Erst ab rund 3,2 V leuchten die rote LED D11 und die LED im PhotoMOS U7, dann schließt U7 den Startkontakt des Powermax. Kurze Störimpulse reichen dafür nicht. Die Animation läuft in Zeitlupe 1:100.',
- ()=>`<button class="tgl" id="torch" aria-pressed="${S.torch}"><span class="k"></span>Corgi Brenner-Start: ${S.torch?'an (5 V)':'aus'}</button> <button class="btn" id="torchAgain">Einschalten nochmal zeigen</button>`,
+// E Torch start
+block('start','Torch start with start filter','X3.3/4 · R20 · C6 · R21 · D11 · U7 PhotoMOS · X5.1/2',
+ 'The Corgi output charges capacitor C6 through R20. Only from about 3.2 V do the red LED D11 and the LED in PhotoMOS U7 light up, and then U7 closes the start contact of the Powermax. Short glitches are not enough for that. The animation runs in slow motion 1:100.',
+ ()=>`<button class="tgl" id="torch" aria-pressed="${S.torch}"><span class="k"></span>Corgi torch start: ${S.torch?'on (5 V)':'off'}</button> <button class="btn" id="torchAgain">Show switch-on again</button>`,
  ()=>{ const vs=S.torch?5:0, c=torchCurrents(TS.vc,vs), on=c.iLed*1000>1, vLed=TS.vc>TORCH.Vf? VF.ir : 0;
   let g=Ext(4,30,52,230,'Corgi',[])+Src(30,150,vs?'5 V':'0 V')+W([[30,136],[30,60],[120,60]],vs,c.iR20*1000)+W([[30,164],[30,240],[120,240]],0,-c.iR20*1000);
   g+=W([[120,60],[135,60]],vs,c.iR20*1000)+R(155,60,'h','R20','150 Ω',c.iR20*1000,fI(c.iR20*1000))+W([[175,60],[200,60]],TS.vc,c.iR20*1000)+dot(200,60);
   g+=W([[200,60],[200,134]],TS.vc,c.iC*1000)+Cap(200,150,'C6','100 µF',c.iC*1000,true,fV(TS.vc))+W([[200,166],[200,240]],0,c.iC*1000);
-  g+=W([[200,60],[260,60]],TS.vc,(c.iR21+c.iLed)*1000)+dot(260,60)+W([[260,60],[260,130]],TS.vc,c.iR21*1000)+R(260,150,'v','R21','4,7 kΩ',c.iR21*1000,fI(c.iR21*1000))+W([[260,170],[260,240]],0,c.iR21*1000);
-  g+=W([[260,60],[330,60]],TS.vc,c.iLed*1000)+D(350,60,'h','D11','rot',on,'red',c.iLed*1000,true)+W([[370,60],[440,60],[440,130]],vLed,c.iLed*1000);
+  g+=W([[200,60],[260,60]],TS.vc,(c.iR21+c.iLed)*1000)+dot(260,60)+W([[260,60],[260,130]],TS.vc,c.iR21*1000)+R(260,150,'v','R21','4.7 kΩ',c.iR21*1000,fI(c.iR21*1000))+W([[260,170],[260,240]],0,c.iR21*1000);
+  g+=W([[260,60],[330,60]],TS.vc,c.iLed*1000)+D(350,60,'h','D11','red',on,'red',c.iLed*1000,true)+W([[370,60],[440,60],[440,130]],vLed,c.iLed*1000);
   g+=Box(410,30,130,230,'U7 PhotoMOS')+D(440,150,'v','','',on,'ir',c.iLed*1000,true)+W([[440,170],[440,240]],0,c.iLed*1000)+Iso(480,46,250);
   g+=W([[440,240],[260,240]],0,(c.iLed)*1000)+W([[260,240],[200,240]],0,(c.iLed+c.iR21)*1000)+W([[200,240],[120,240]],0,c.iR20*1000)+dot(260,240)+dot(200,240);
   g+=Sw(515,100,515,200,on)+W([[515,100],[540,100],[600,100]],on?0:18)+W([[515,200],[540,200],[600,200]],0);
-  g+=Ext(620,60,94,180,'Powermax',['Start-Eingang','18 V Leerlauf',on?'zündet':'wartet']);
+  g+=Ext(620,60,94,180,'Powermax',['start input','18 V open circuit',on?'fires':'waiting']);
   g+=W([[600,100],[620,100]],on?0:18)+W([[600,200],[620,200]],0);
   g+=Term(120,60,'X3.3 TRCH+','l')+Term(120,240,'X3.4 TRCH−','l')+Term(600,100,'X5.1 CPC3','l')+Term(600,200,'X5.2 CPC4','l');
-  g+=T(560,150,on?'Kontakt zu':'Kontakt offen','lv','middle');
+  g+=T(560,150,on?'contact closed':'contact open','lv','middle');
   const chart=torchChart();
-  return { svg: svg(270,g,'Brenner-Start'), read: chart + rows([
-    ['Spannung an C6', `<b>${fV(TS.vc)}</b> (t = ${num(TS.t,1)} ms nach dem Umschalten)`],
-    ['Strom durch R20', `(${fV(vs)} − ${fV(TS.vc)}) / 150 Ω = <b>${fI(c.iR20*1000)}</b>`],
-    ['Strom durch die LEDs', on ? `(${fV(TS.vc)} − 3,2 V) / ~20 Ω = <b>${fI(c.iLed*1000)}</b>` : `<b>0 µA</b> (unter 3,2 V sperren die LEDs)`],
-    ['Strom in C6', `${fI(c.iR20*1000)} − ${fI(c.iR21*1000)} − ${fI(c.iLed*1000)} = <b>${fI(c.iC*1000)}</b>`],
-    ['Zündung', TS.ignAt!=null ? `nach <b>${num(TS.ignAt,1)} ms</b>. Kürzere Impulse vom Corgi zünden nicht.` : S.torch ? 'C6 lädt noch …' : '<b>aus</b>. R21 entlädt C6 langsam (τ = 4,7 kΩ × 100 µF = 0,47 s).']
+  return { svg: svg(270,g,'Torch start'), read: chart + rows([
+    ['Voltage on C6', `<b>${fV(TS.vc)}</b> (t = ${num(TS.t,1)} ms after switching)`],
+    ['Current through R20', `(${fV(vs)} − ${fV(TS.vc)}) / 150 Ω = <b>${fI(c.iR20*1000)}</b>`],
+    ['Current through the LEDs', on ? `(${fV(TS.vc)} − 3.2 V) / ~20 Ω = <b>${fI(c.iLed*1000)}</b>` : `<b>0 µA</b> (below 3.2 V the LEDs block)`],
+    ['Current into C6', `${fI(c.iR20*1000)} − ${fI(c.iR21*1000)} − ${fI(c.iLed*1000)} = <b>${fI(c.iC*1000)}</b>`],
+    ['Firing', TS.ignAt!=null ? `after <b>${num(TS.ignAt,1)} ms</b>. Shorter pulses from the Corgi do not fire the torch.` : S.torch ? 'C6 is still charging …' : '<b>off</b>. R21 discharges C6 slowly (τ = 4.7 kΩ × 100 µF = 0.47 s).']
   ])}; });
 function torchChart(){ const w=320,h=120, x0=34, y0=100, xs=t=>x0+t/60*(w-x0-8), ys=v=>y0-v/5*(y0-12);
-  let g=`<svg viewBox="0 0 ${w} ${h+14}" role="img" aria-label="Spannung an C6 über der Zeit" style="width:100%;height:auto">`;
+  let g=`<svg viewBox="0 0 ${w} ${h+14}" role="img" aria-label="Voltage on C6 over time" style="width:100%;height:auto">`;
   [0,1,2,3,4,5].forEach(v=>{ g+=`<line class="chart-grid" x1="${x0}" x2="${w-8}" y1="${ys(v)}" y2="${ys(v)}"/>`+`<text x="${x0-6}" y="${ys(v)+4}" class="small" text-anchor="end">${v} V</text>`; });
   [0,15,30,45,60].forEach(t=>{ g+=`<text x="${xs(t)}" y="${h+10}" class="small" text-anchor="${t===60?'end':'middle'}">${t} ms</text>`; });
-  g+=`<line class="chart-thr" x1="${x0}" x2="${w-8}" y1="${ys(3.2)}" y2="${ys(3.2)}"/><text x="${w-10}" y="${ys(3.2)-4}" class="small" text-anchor="end">LEDs leiten ab 3,2 V</text>`;
+  g+=`<line class="chart-thr" x1="${x0}" x2="${w-8}" y1="${ys(3.2)}" y2="${ys(3.2)}"/><text x="${w-10}" y="${ys(3.2)-4}" class="small" text-anchor="end">LEDs conduct from 3.2 V</text>`;
   if(TS.hist.length>1) g+=`<path class="chart-line" d="${P(TS.hist.map(p=>[xs(Math.min(60,p[0])).toFixed(1), ys(p[1]).toFixed(1)]))}"/>`;
   if(TS.ignAt!=null) g+=`<line x1="${xs(TS.ignAt)}" x2="${xs(TS.ignAt)}" y1="12" y2="${y0}" stroke="var(--accent)" stroke-dasharray="3 3"/>`;
-  return '<h3>Spannung an C6 in Zeitlupe</h3>'+g+'</svg>'; }
+  return '<h3>Voltage on C6 in slow motion</h3>'+g+'</svg>'; }
 
-// F Arc-OK
-block('arcok','Arc-OK: Lichtbogen übertragen','R18 · X5.3/4 · U5 · U6 · R19 · X3.5/6',
- 'Sobald der Lichtbogen aufs Blech übergesprungen ist, schließt der Powermax einen Kontakt. Dann fließt Strom durch die LEDs von U5 und U6 hintereinander. U5 meldet es dem ESP32, U6 dem Corgi.',
- ()=>`<button class="tgl" id="arc" aria-pressed="${S.arc}"><span class="k"></span>Powermax-Kontakt CPC12–CPC14: ${S.arc?'geschlossen':'offen'}</button>`,
+// F Arc OK
+block('arcok','Arc OK: passing on the arc signal','R18 · X5.3/4 · U5 · U6 · R19 · X3.5/6',
+ 'As soon as the arc has transferred to the sheet, the Powermax closes a contact. Then current flows through the LEDs of U5 and U6 one after the other. U5 reports it to the ESP32, U6 to the Corgi.',
+ ()=>`<button class="tgl" id="arc" aria-pressed="${S.arc}"><span class="k"></span>Powermax contact CPC12–CPC14: ${S.arc?'closed':'open'}</button>`,
  ()=>{ const i=calcArc().i, on=S.arc, vA=on?5-i*0.18:5, vB=on?VF.ir*2:0, vMid=on?VF.ir:0, vIn=on?0.15:3.3, iO=on?(3.3-0.15)/10:0, vC=on?0.2:3.3;
   let g=Sup(30,60,'+5 V')+W([[30,60],[60,60]],5,i)+R(80,60,'h','R18','180 Ω',i,fI(i))+W([[100,60],[170,60]],vA,i);
-  g+=Ext(186,24,116,80,'Powermax',[])+T(194,96,'Transfer-Kontakt','small')+W([[170,60],[214,60]],vA,i)+Sw(214,60,274,60,on)+W([[274,60],[320,60]],on?vB:0,i);
+  g+=Ext(186,24,116,80,'Powermax',[])+T(194,96,'transfer contact','small')+W([[170,60],[214,60]],vA,i)+Sw(214,60,274,60,on)+W([[274,60],[320,60]],on?vB:0,i);
   g+=W([[320,60],[380,60],[380,110]],on?vB:0,i)+Box(350,88,130,92,'U5 PC817')+D(380,130,'v','','',on,'ir',i,true)+Iso(420,96,174);
   g+=W([[380,150],[380,220]],vMid,i)+Box(350,198,130,92,'U6 PC817')+D(380,240,'v','','',on,'ir',i,true)+Iso(420,206,284)+W([[380,260],[380,300]],0,i)+Gnd(380,300);
-  g+=Tr(460,104,160,on)+W([[460,104],[560,104]],vIn,iO)+Sup(560,30,'+3,3 V')+W([[560,30],[560,46]],3.3,iO)+R(560,66,'v','R19','10 kΩ',iO,fI(iO))+W([[560,86],[560,104]],vIn,iO)+dot(560,104)+W([[560,104],[610,104]],vIn)+Box(610,80,104,48,'ESP32 GPIO27',on?'LOW = Arc OK':'HIGH');
+  g+=Tr(460,104,160,on)+W([[460,104],[560,104]],vIn,iO)+Sup(560,30,'+3.3 V')+W([[560,30],[560,46]],3.3,iO)+R(560,66,'v','R19','10 kΩ',iO,fI(iO))+W([[560,86],[560,104]],vIn,iO)+dot(560,104)+W([[560,104],[610,104]],vIn)+Box(610,80,104,48,'ESP32 GPIO27',on?'LOW = Arc OK':'HIGH');
   g+=W([[460,160],[460,176],[540,176]],0,iO)+Gnd(540,176);
-  g+=Tr(460,214,266,on)+W([[460,214],[600,214]],vC,iO)+W([[460,266],[600,266]],0,iO)+Ext(620,194,94,90,'Corgi',['arc_ok-Eingang','mit Pull-up',on?'meldet: OK':'meldet: nein']);
+  g+=Tr(460,214,266,on)+W([[460,214],[600,214]],vC,iO)+W([[460,266],[600,266]],0,iO)+Ext(620,194,94,90,'Corgi',['arc_ok input','with pull-up',on?'reports: OK':'reports: no']);
   g+=W([[600,214],[620,214]],vC,iO)+W([[600,266],[620,266]],0,-iO);
   g+=Term(170,60,'X5.3 CPC12','l')+Term(320,60,'X5.4 CPC14','r')+Term(600,214,'X3.5 AOK-C','l')+Term(600,266,'X3.6 AOK-E','l');
   g+=T(346,190,'ARC_MID '+fV(vMid),'vt','end')+T(130,82,'','');
-  return { svg: svg(320,g,'Arc-OK'), read: rows([
-    ['Strom durch die LED-Kette', on ? `(5 V − 1,2 V − 1,2 V) / 180 Ω = <b>${fI(i)}</b>` : '<b>0 µA</b> (Kontakt offen)'],
-    ['Spannung an CPC12', on ? `5 V − ${fI(i)} × 180 Ω = <b>${fV(vA)}</b>` : '<b>5 V</b> (kein Strom, kein Spannungsabfall an R18)'],
-    ['ESP32 GPIO27', on ? `U5 zieht auf <b>≈ 0,15 V</b>, durch R19 fließen ${fI(iO)}` : 'R19 hält <b>3,3 V</b>'],
-    ['Corgi arc_ok', on ? `U6 schaltet den Eingang auf <b>LOW</b> (angenommen 10 kΩ Pull-up im Corgi: ${fI(iO)})` : 'U6 sperrt, der Corgi-Eingang bleibt <b>HIGH</b>'],
-    ['Warum zwei LEDs hintereinander?', `<span class="say">Ein einziger Strom von ${fI(on?i:14.4)} meldet an beide Seiten gleichzeitig. Fällt eine LED aus, sehen es beide.</span>`]
+  return { svg: svg(320,g,'Arc OK'), read: rows([
+    ['Current through the LED chain', on ? `(5 V − 1.2 V − 1.2 V) / 180 Ω = <b>${fI(i)}</b>` : '<b>0 µA</b> (contact open)'],
+    ['Voltage at CPC12', on ? `5 V − ${fI(i)} × 180 Ω = <b>${fV(vA)}</b>` : '<b>5 V</b> (no current, no voltage drop across R18)'],
+    ['ESP32 GPIO27', on ? `U5 pulls to <b>≈ 0.15 V</b>, ${fI(iO)} flow through R19` : 'R19 holds <b>3.3 V</b>'],
+    ['Corgi arc_ok', on ? `U6 switches the input to <b>LOW</b> (assuming a 10 kΩ pull-up in the Corgi: ${fI(iO)})` : 'U6 blocks, the Corgi input stays <b>HIGH</b>'],
+    ['Why two LEDs in series?', `<span class="say">A single current of ${fI(on?i:14.4)} reports to both sides at once. If one LED fails, both sides see it.</span>`]
   ])}; });
 
-// G Messseite
-block('mess','Messseite: Bogenspannung messen','X7 · R24 · R25 · C9 · ADS1115 · U10 · U8 · U9',
- 'Der Powermax teilt die Bogenspannung intern 50:1. R24/R25 halbieren sie noch einmal, der ADS1115 misst das Ergebnis mit 16 Bit. Alles links der Trennlinie hat eine eigene Masse (GND_ISO) und keine Verbindung zum Rest.',
- ()=>`<label class="rng" for="varc">Bogenspannung <input type="range" id="varc" min="0" max="250" step="1" value="${S.varc}"><output id="varc-o">${S.varc} V</output></label>`,
+// G Measurement side
+block('mess','Measurement side: measuring the arc voltage','X7 · R24 · R25 · C9 · ADS1115 · U10 · U8 · U9',
+ 'The Powermax divides the arc voltage internally 50:1. R24/R25 halve it once more, and the ADS1115 measures the result with 16 bits. Everything to the left of the dividing line has its own ground (GND_ISO) and no connection to the rest.',
+ ()=>`<label class="rng" for="varc">Arc voltage <input type="range" id="varc" min="0" max="250" step="1" value="${S.varc}"><output id="varc-o">${S.varc} V</output></label>`,
  ()=>{ const v7=S.varc/50, i=v7/200, vm=v7/2, lsb=4.096/32768, code=Math.min(32767,Math.round(vm/lsb)), back=code*lsb*100;
   let g=Ext(4,40,56,220,'Powermax',['50:1'])+Src(30,150,fV(v7))+W([[30,136],[30,80],[120,80]],v7,i)+W([[30,164],[30,240],[120,240]],0,-i);
   g+=W([[120,80],[140,80]],v7,i)+R(160,80,'h','R24','100 kΩ',i,fI(i))+W([[180,80],[200,80]],vm,i)+dot(200,80);
   g+=W([[200,80],[200,140]],vm,i)+R(200,160,'v','R25','100 kΩ',i)+W([[200,180],[200,240]],0,i);
   g+=W([[200,80],[260,80]],vm,0)+dot(260,80)+W([[260,80],[260,144]],vm)+Cap(260,160,'C9','10 nF',0,false)+W([[260,176],[260,240]],0);
-  g+=W([[260,80],[330,80]],vm)+Box(330,30,120,120,'ADS1115','16 Bit')+T(336,84,'A0','small')+T(336,124,'A1','small')+T(390,144,'VDD','small','middle');
+  g+=W([[260,80],[330,80]],vm)+Box(330,30,120,120,'ADS1115','16 bits')+T(336,84,'A0','small')+T(336,124,'A1','small')+T(390,144,'VDD','small','middle');
   g+=W([[330,120],[300,120],[300,240]],0)+W([[300,240],[120,240]],0,i)+dot(200,240)+dot(260,240)+dot(300,240);
   g+=W([[390,150],[390,220]],3.3)+Box(350,220,80,40,'U9','LP2950')+W([[430,240],[490,240]],5.3)+T(456,232,'5V_ISO','small','middle')+T(396,196,'3V3_ISO','small');
   g+=Box(490,214,60,52,'U8','TMA')+Sup(660,240,'+5 V')+W([[550,240],[660,240]],5)+W([[390,260],[390,280]],0)+Gnd(390,280,true);
-  g+=Box(490,64,60,52,'U10','I²C')+`<path class="data" d="M450 82 H490 M450 98 H490 M550 82 H620 M550 98 H620"/>`+Box(620,60,94,48,'ESP32','liest Wert');
-  g+=Iso(520,20,300)+T(526,30,'Isolationsgrenze 1 kV','small')+T(28,276,'GND_ISO: eigene Masse der Messseite','small');
+  g+=Box(490,64,60,52,'U10','I²C')+`<path class="data" d="M450 82 H490 M450 98 H490 M550 82 H620 M550 98 H620"/>`+Box(620,60,94,48,'ESP32','reads value');
+  g+=Iso(520,20,300)+T(526,30,'isolation barrier 1 kV','small')+T(28,276,'GND_ISO: own ground of the measurement side','small');
   g+=Term(120,80,'X7.1 CPC6+','l')+Term(120,240,'X7.2 CPC5−','l')+T(206,72,fV(vm),'vt')+T(98,72,'','');
-  return { svg: svg(310,g,'Messseite'), read: rows([
-    ['Vom Powermax an X7', `${S.varc} V / 50 = <b>${fV(v7)}</b>`],
-    ['Strom durch R24 und R25', `${fV(v7)} / (100 kΩ + 100 kΩ) = <b>${fI(i)}</b>`],
-    ['Am ADS1115 (ARC_MEAS)', `${fV(v7)} × 100 kΩ / 200 kΩ = <b>${fV(vm)}</b>`],
-    ['Messwert des ADS1115', `${fV(vm)} / 125 µV = <b>${code}</b> von 32767`],
-    ['Die Firmware rechnet zurück', `${code} × 125 µV × 100 = <b>${num(back,1)} V</b> Bogenspannung`],
-    ['Wozu C9?', `<span class="say">C9 und R24 bilden einen Tiefpass bei rund 300 Hz. Schnelle Störspitzen vom Plasma werden geglättet, bevor sie den Wandler erreichen.</span>`]
+  return { svg: svg(310,g,'Measurement side'), read: rows([
+    ['From the Powermax at X7', `${S.varc} V / 50 = <b>${fV(v7)}</b>`],
+    ['Current through R24 and R25', `${fV(v7)} / (100 kΩ + 100 kΩ) = <b>${fI(i)}</b>`],
+    ['At the ADS1115 (ARC_MEAS)', `${fV(v7)} × 100 kΩ / 200 kΩ = <b>${fV(vm)}</b>`],
+    ['ADS1115 reading', `${fV(vm)} / 125 µV = <b>${code}</b> of 32767`],
+    ['The firmware calculates back', `${code} × 125 µV × 100 = <b>${num(back,1)} V</b> arc voltage`],
+    ['What is C9 for?', `<span class="say">C9 and R24 form a low-pass at about 300 Hz. Fast spikes from the plasma are smoothed before they reach the converter.</span>`]
   ])}; });
 
-// H Bedienteil
-block('bedien','Bedienteil: Drehknopf','R32 · R33 · R34 · J5',
- 'Der Drehgeber hat drei Kontakte nach Masse. Die Widerstände halten die Leitungen auf 3,3 V, solange der Kontakt offen ist. Beim Drehen schließen A und B nacheinander, daran erkennt der ESP32 die Richtung.',
- ()=>`<button class="tgl" id="encA" aria-pressed="${S.encA}"><span class="k"></span>Kontakt A</button><button class="tgl" id="encB" aria-pressed="${S.encB}"><span class="k"></span>Kontakt B</button><button class="tgl" id="encSW" aria-pressed="${S.encSW}"><span class="k"></span>Taster gedrückt</button><button class="btn" id="encTurn">Eine Raste weiterdrehen</button>`,
+// H Control panel
+block('bedien','Control panel: rotary knob','R32 · R33 · R34 · J5',
+ 'The rotary encoder has three contacts to ground. The resistors hold the lines at 3.3 V as long as the contact is open. When turning, A and B close one after the other; from that the ESP32 knows the direction.',
+ ()=>`<button class="tgl" id="encA" aria-pressed="${S.encA}"><span class="k"></span>Contact A</button><button class="tgl" id="encB" aria-pressed="${S.encB}"><span class="k"></span>Contact B</button><button class="tgl" id="encSW" aria-pressed="${S.encSW}"><span class="k"></span>Button pressed</button><button class="btn" id="encTurn">Turn one detent</button>`,
  ()=>{ const ch=[['A','R32','GPIO32',S.encA,160],['B','R33','GPIO33',S.encB,330],['SW','R34','GPIO25',S.encSW,500]];
   const cur=ch.map(c=>c[3]?0.33:0);
-  let g=Sup(60,40,'+3,3 V')+W([[60,40],[160,40]],3.3,cur[0]+cur[1]+cur[2])+W([[160,40],[330,40]],3.3,cur[1]+cur[2])+W([[330,40],[500,40]],3.3,cur[2]);
+  let g=Sup(60,40,'+3.3 V')+W([[60,40],[160,40]],3.3,cur[0]+cur[1]+cur[2])+W([[160,40],[330,40]],3.3,cur[1]+cur[2])+W([[330,40],[500,40]],3.3,cur[2]);
   ch.forEach((c,k)=>{ const x=c[4], v=c[3]?0:3.3, i=cur[k];
     g+=dot(x,40)+W([[x,40],[x,70]],3.3,i)+R(x,90,'v',c[1],'10 kΩ',i,fI(i))+W([[x,110],[x,140]],v,i)+dot(x,140)+W([[x,140],[x+70,140]],v)+T(x+8,134,c[2]+' '+fV(v),'vt');
-    g+=W([[x,140],[x,160]],v,i)+Sw(x,160,x,192,c[3])+W([[x,192],[x,204]],0,i)+Gnd(x,204)+T(x-12,180,'Kontakt '+c[0],'small','end'); });
+    g+=W([[x,140],[x,160]],v,i)+Sw(x,160,x,192,c[3])+W([[x,192],[x,204]],0,i)+Gnd(x,204)+T(x-12,180,'Contact '+c[0],'small','end'); });
   g+=Ext(96,150,520,84,'',[]);
-  g+=T(104,229,'im Drehgeber (über J5 und Flachbandkabel)','ext');
-  return { svg: svg(244,g,'Bedienteil'), read: rows([
-    ['Kontakt offen', `kein Strom, die Leitung liegt über 10 kΩ auf <b>3,3 V</b> → HIGH`],
-    ['Kontakt geschlossen', `3,3 V / 10 kΩ = <b>0,33 mA</b>, die Leitung liegt auf <b>0 V</b> → LOW`],
-    ['Jetzt', ch.map(c=>`${c[2]}: <b>${c[3]?'LOW':'HIGH'}</b>`).join(' · ')],
-    ['Drehrichtung', `<span class="say">Rechts herum schließt A kurz vor B, links herum B vor A. Eine Raste durchläuft vier Zustände: offen/offen, A, A+B, B.</span>`]
+  g+=T(104,229,'inside the rotary encoder (via J5 and ribbon cable)','ext');
+  return { svg: svg(244,g,'Control panel'), read: rows([
+    ['Contact open', `no current, the line sits at <b>3.3 V</b> through 10 kΩ → HIGH`],
+    ['Contact closed', `3.3 V / 10 kΩ = <b>0.33 mA</b>, the line sits at <b>0 V</b> → LOW`],
+    ['Now', ch.map(c=>`${c[2]}: <b>${c[3]?'LOW':'HIGH'}</b>`).join(' · ')],
+    ['Direction of rotation', `<span class="say">Clockwise, A closes shortly before B; anticlockwise, B before A. One detent runs through four states: open/open, A, A+B, B.</span>`]
   ])}; });
 
-// ---------------------------------------------------------------- Aufbau und Ereignisse
+// ---------------------------------------------------------------- Setup and events
 const main=document.getElementById('blocks');
 main.innerHTML=BLOCKS.map(b=>`<section class="block" id="${b.id}" aria-labelledby="${b.id}-h">
   <div class="bhead"><span class="tag">${b.tag}</span><h2 id="${b.id}-h">${b.title}</h2><p>${b.intro}</p></div>
@@ -492,7 +493,8 @@ function renderControls(id){ const b=BLOCKS.find(x=>x.id===id); const c=document
   c.innerHTML=b.controls(); if(f){ const e=document.getElementById(f); if(e) e.focus(); } }
 function renderAll(){ BLOCKS.forEach(b=>{ renderControls(b.id); renderBlock(b.id); }); }
 renderAll();
-// Startzustand für den Startfilter: einmal "Einschalten" simulieren, damit die Kurve sichtbar ist
+// Initial state for the start filter: simulate "switch on" once so that the curve is visible
+
 S.torch=true; TS.vc=0; for(let t=0;t<60;t+=0.05){ torchStep(0.05); TS.hist.push([TS.t,TS.vc]); const c=torchCurrents(TS.vc,5); if(TS.ignAt==null&&c.iLed*1000>1) TS.ignAt=TS.t; }
 TS.hist.unshift([0,0]); renderControls('start'); renderBlock('start'); renderBlock('versorgung');
 

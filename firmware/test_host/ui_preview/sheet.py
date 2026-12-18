@@ -1,4 +1,4 @@
-# Setzt die gerenderten PGM-Bilder zu einem Übersichtsbild zusammen (OLED-Optik, 4-fach).
+# Combines the rendered PGM images into one overview image (OLED look, 4x scale).
 import glob, os
 from PIL import Image, ImageDraw
 files = sorted(glob.glob("out/*.pgm"))
@@ -14,5 +14,5 @@ for i, f in enumerate(files):
     x, y = (i % cols) * cw + PAD, (i // cols) * ch + PAD
     sheet.paste(col, (x, y + LAB))
     d.text((x, y), os.path.basename(f)[:-4], fill=(200, 205, 210))
-sheet.save("out/uebersicht.png")
-print("out/uebersicht.png", sheet.size)
+sheet.save("out/overview.png")
+print("out/overview.png", sheet.size)

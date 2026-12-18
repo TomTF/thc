@@ -1,10 +1,11 @@
-<title>THC-Bestückungsplan</title>
+<html lang="en">
+<title>THC assembly guide</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
-/* Layout: Werkbank — links die Platine auf der Lötmatte (bleibt stehen), rechts der aktuelle Arbeitsschritt mit Teileliste */
+/* Layout: workbench — on the left the board on the soldering mat (stays in place), on the right the current step with its parts list */
 :root{
   --gnd:#3a3f44; --wire-edge:#5b625e; --sw-shroud:#d6dbd8; --sw-cavity:#b9c0bc; --sw-mod:#e8ecea;
   --bg:#eef1ef; --surface:#ffffff; --fg:#17201b; --muted:#5a6760; --line:#d3dad6;
@@ -96,28 +97,28 @@ svg text{font-family:var(--f-body)}
 <div class="wrap">
   <header>
     <div>
-      <h1>THC-Bestückungsplan</h1>
-      <p class="lead">Platine Rev A, Ansicht von oben: Klemmen für Corgi und Z-Treiber links, 24-V-Einspeisung oben, Plasmaseite rechts. Schritt für Schritt von den flachen zu den hohen Bauteilen. Eckiges Pad = Pin 1 bzw. Plus.</p>
+      <h1>THC assembly guide</h1>
+      <p class="lead">Board Rev A, top view: terminals for the Corgi and the Z driver on the left, 24 V supply at the top, plasma side on the right. Step by step from the low parts to the tall ones. Square pad = pin 1 or plus.</p>
     </div>
-    <div class="progress"><span id="progtxt">0 von 0 erledigt</span><span class="bar"><i id="progbar"></i></span></div>
+    <div class="progress"><span id="progtxt">0 of 0 done</span><span class="bar"><i id="progbar"></i></span></div>
   </header>
 
   <div class="grid">
     <div class="boardcol">
-      <div class="mat"><svg id="board" viewBox="-3 -3 156 106" role="img" aria-label="Platinenansicht mit Bauteilen"></svg></div>
+      <div class="mat"><svg id="board" viewBox="-3 -3 156 106" role="img" aria-label="Board view with parts"></svg></div>
       <div class="boardbar">
         <div class="legend">
-          <span><i class="sw" style="background:#ffd23f"></i>dieser Schritt</span>
-          <span><i class="sw" style="background:#2b8a57"></i>schon bestückt</span>
-          <span><i class="sw" style="background:transparent;border:1px dashed #9aa6a0"></i>kommt später</span>
+          <span><i class="sw" style="background:#ffd23f"></i>this step</span>
+          <span><i class="sw" style="background:#2b8a57"></i>already fitted</span>
+          <span><i class="sw" style="background:transparent;border:1px dashed #9aa6a0"></i>comes later</span>
         </div>
-        <div class="legend"><label class="tog"><input type="checkbox" id="labels" checked> Bezeichnungen</label><label class="tog"><input type="checkbox" id="showall"> alles bestückt zeigen</label></div>
+        <div class="legend"><label class="tog"><input type="checkbox" id="labels" checked> Labels</label><label class="tog"><input type="checkbox" id="showall"> show fully assembled</label></div>
       </div>
-      <div class="sel" id="selbox" aria-live="polite"><span class="sv">Auf ein Bauteil tippen, um Wert und Einbaurichtung zu sehen.</span></div>
+      <div class="sel" id="selbox" aria-live="polite"><span class="sv">Tap a part to see its value and orientation.</span></div>
     </div>
 
     <div>
-      <nav class="steps" id="steps" aria-label="Bestückungsschritte"></nav>
+      <nav class="steps" id="steps" aria-label="Assembly steps"></nav>
       <section class="card" id="stepcard"></section>
     </div>
   </div>
@@ -126,7 +127,7 @@ svg text{font-family:var(--f-body)}
 <script>
 const D = /*__DATA__*/null;
 const NS = "http://www.w3.org/2000/svg";
-const RC = {schwarz:"#1b1b1b",braun:"#7b4a22",rot:"#d4362f",orange:"#f08a24",gelb:"#f3d02b","grün":"#2f9e50",blau:"#2f6fd6",violett:"#8a4fc6",grau:"#8d8d8d","weiß":"#f5f5f5",gold:"#c9a227",silber:"#c3c9cf"};
+const RC = {black:"#1b1b1b",brown:"#7b4a22",red:"#d4362f",orange:"#f08a24",yellow:"#f3d02b",green:"#2f9e50",blue:"#2f6fd6",violet:"#8a4fc6",grey:"#8d8d8d",white:"#f5f5f5",gold:"#c9a227",silver:"#c3c9cf"};
 const C = {mask:"#1f6b45", maskEdge:"#174f33", pad:"#cdd2d6", hole:"#1c232b", silk:"#f2f5f3", hi:"#ffd23f"};
 
 const stepOf = {};
@@ -142,8 +143,8 @@ function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 function partInfo(r){ return D.parts[r] || D.modules[r] || D.extra[r]; }
 const FINAL = D.steps.findIndex(s=>s.id==="final");
 
-// ---------------------------------------------------------------- Zeichnen
-function axis(p){ // zwei Pads -> Mitte, Winkel; Leserichtung links->rechts bzw. oben->unten
+// ---------------------------------------------------------------- Drawing
+function axis(p){ // two pads -> centre, angle; reading direction left->right or top->bottom
   let a=p.pads[0], b=p.pads[1];
   return {cx:(a.x+b.x)/2, cy:(a.y+b.y)/2, len:Math.hypot(b.x-a.x,b.y-a.y), ang:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI, a, b};
 }
@@ -178,19 +179,19 @@ function body(g,p,r){
     el("rect",{x:-2.5,y:-1.25,width:5,height:2.5,rx:1.2,fill:"#d79c3a",stroke:"#9c6c1e","stroke-width":.15},L);
     const tx=el("text",{x:0,y:.55,"text-anchor":"middle","font-size":1.5,"font-weight":600,fill:"#3a2606"},L); tx.textContent=p.val.startsWith("10n")?"103":"104";
   } else if(t==="elko"){
-    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang), R=p.d/2;  // lokal: Pad 1 (+) bei -x
+    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang), R=p.d/2;  // local: pad 1 (+) at -x
     const id="clip"+p.ref; const cp=el("clipPath",{id},L); el("circle",{cx:0,cy:0,r:R},cp);
     el("circle",{cx:0,cy:0,r:R,fill:"#20365a",stroke:"#0f1d33","stroke-width":.2},L);
     el("rect",{x:R*0.42,y:-R,width:R,height:2*R,fill:"#c9d4e0","clip-path":`url(#${id})`},L);
     const m=el("text",{x:R*0.7,y:.6,"text-anchor":"middle","font-size":1.8,"font-weight":700,fill:"#20365a",transform:`rotate(${-ax.ang} ${R*0.7} 0)`},L); m.textContent="−";
     el("circle",{cx:0,cy:0,r:R*0.28,fill:"none",stroke:"#3a5584","stroke-width":.15},L);
   } else if(t==="diode"){
-    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang); // Pad 1 = Kathode bei -x
+    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang); // pad 1 = cathode at -x
     el("line",{x1:-ax.len/2,y1:0,x2:ax.len/2,y2:0,stroke:"#aeb4ba","stroke-width":.6},L);
     el("rect",{x:-2.6,y:-1.35,width:5.2,height:2.7,rx:.5,fill:"#1d1d1f"},L);
     el("rect",{x:-2.2,y:-1.35,width:.8,height:2.7,fill:"#c3c9cf"},L);
   } else if(t==="led"){
-    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang); // Pad 1 = Kathode bei -x, abgeflacht
+    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang); // pad 1 = cathode at -x, flattened
     el("path",{d:"M -1.2 -0.9 A 1.5 1.5 0 1 1 -1.2 0.9 Z",fill:p.col,"fill-opacity":.9,stroke:"#00000080","stroke-width":.15},L);
     el("circle",{cx:0.2,cy:-0.35,r:.35,fill:"#ffffff",opacity:.55},L);
   } else if(t==="dip"){
@@ -242,10 +243,10 @@ function body(g,p,r){
     const x0=p.bx+.2,y0=p.by+.2,w=p.bw-.4,h=p.bh-.4;
     el("rect",{x:x0,y:y0,width:w,height:h,rx:.5,fill:"#2f7d4e",stroke:"#173f27","stroke-width":.18},g);
     const s=p.side, th=2.2;
-    const strip = s==="links"?{x:x0,y:y0,width:th,height:h}: s==="rechts"?{x:x0+w-th,y:y0,width:th,height:h}: s==="oben"?{x:x0,y:y0,width:w,height:th}:{x:x0,y:y0+h-th,width:w,height:th};
+    const strip = s==="left"?{x:x0,y:y0,width:th,height:h}: s==="right"?{x:x0+w-th,y:y0,width:th,height:h}: s==="top"?{x:x0,y:y0,width:w,height:th}:{x:x0,y:y0+h-th,width:w,height:th};
     el("rect",Object.assign({fill:"#235f3b"},strip),g);
     for(const q of p.pads){
-      if(s==="links"||s==="rechts") el("rect",{x:strip.x+.35,y:q.y-1.5,width:th-.7,height:3,rx:.3,fill:"#0c2116"},g);
+      if(s==="left"||s==="right") el("rect",{x:strip.x+.35,y:q.y-1.5,width:th-.7,height:3,rx:.3,fill:"#0c2116"},g);
       else el("rect",{x:q.x-1.5,y:strip.y+.35,width:3,height:th-.7,rx:.3,fill:"#0c2116"},g);
       el("circle",{cx:q.x,cy:q.y,r:1.55,fill:"#c9ced3",stroke:"#7f868c","stroke-width":.15},g);
       el("line",{x1:q.x-1.1,y1:q.y+1.1,x2:q.x+1.1,y2:q.y-1.1,stroke:"#5d646a","stroke-width":.35},g);
@@ -267,7 +268,7 @@ function drawModule(g,m,full){
   if(!full){
     el("rect",{x:m.x0,y:m.y0,width:w,height:h,rx:.8,fill:"none",stroke:C.silk,"stroke-opacity":.5,"stroke-width":.25,"stroke-dasharray":"1.2 .9"},g);
     const tx=el("text",{x:m.x0+w/2,y:m.ref==="ESP"?m.y0+h-2:m.y0+3,"text-anchor":"middle","font-size":1.9,fill:C.silk,"fill-opacity":.6},g);
-    tx.textContent=m.ref==="ESP"?"ESP32 · USB ↑":"ADS1115-Modul";
+    tx.textContent=m.ref==="ESP"?"ESP32 · USB ↑":"ADS1115 module";
     return;
   }
   if(m.ref==="ESP"){
@@ -297,7 +298,7 @@ function render(){
   el("rect",{x:0,y:0,width:B.w,height:B.h,rx:1.2,fill:C.mask,stroke:C.maskEdge,"stroke-width":.4},svg);
   for(const s of B.slots) el("rect",{x:s[0],y:s[1],width:s[2]-s[0],height:s[3]-s[1],rx:.6,fill:"#1c232b"},svg);
   el("polyline",{points:B.iso.map(p=>p.join(",")).join(" "),fill:"none",stroke:C.silk,"stroke-width":.3,"stroke-dasharray":"1.5 1","stroke-opacity":.75},svg);
-  const it=el("text",{x:123,y:64.7,"text-anchor":"middle","font-size":1.9,"font-weight":600,fill:C.silk,"fill-opacity":.8},svg); it.textContent="ISOLIERT · Messseite";
+  const it=el("text",{x:123,y:64.7,"text-anchor":"middle","font-size":1.9,"font-weight":600,fill:C.silk,"fill-opacity":.8},svg); it.textContent="ISOLATED · measurement side";
   const lt=el("text",{x:75,y:58,"text-anchor":"middle","font-size":2.4,"font-weight":600,fill:C.silk,"fill-opacity":.35},svg); lt.textContent="ESP32-THC  Rev A";
 
   const layers={ghost:el("g",{},svg), done:el("g",{},svg), now:el("g",{},svg), top:el("g",{},svg)};
@@ -322,13 +323,13 @@ function render(){
     }
     body(g,p,r);
   }
-  // Module
+  // Modules
   for(const r of ["ESP","ADS"]){
     const m=D.modules[r], full= showAll || cur>=final;
     const g=el("g",{class:"part","data-ref":r}, full?layers.now:layers.ghost);
     drawModule(g,m,full);
   }
-  // Rahmen, Beschriftung, Pin-1-Marker für den aktuellen Schritt
+  // Frame, labels, pin 1 markers for the current step
   const curRefs = showAll? [] : D.steps[cur].refs.filter(r=>D.parts[r]||D.modules[r]).concat(D.steps[cur].focus||[]);
   for(const r of curRefs){
     const b=bbox(r);
@@ -357,7 +358,7 @@ function render(){
   svg.querySelectorAll(".part").forEach(g=>g.addEventListener("click",()=>select(g.dataset.ref,true)));
 }
 
-// ---------------------------------------------------------------- Liste
+// ---------------------------------------------------------------- List
 function bandChip(b){
   const s=b.map((c,i)=>`<rect x="${[7,10.5,14,17.5,25][i]}" y="1" width="2.3" height="10" fill="${RC[c]}"/>`).join("");
   return `<svg width="57" height="18" viewBox="0 0 38 12" aria-hidden="true" style="flex:none"><line x1="0" y1="6" x2="38" y2="6" stroke="#9aa0a6" stroke-width="1.2"/><rect x="5" y="1" width="28" height="10" rx="4" fill="#86b6dc"/>${s}</svg>`;
@@ -366,54 +367,54 @@ function bandNames(b){ return b.join(" · "); }
 
 function wiringSVG(){
   const SIG=["+3V3","GND","SDA","SCL","ENC_A","ENC_B","ENC_SW","GND","+3V3","GND"];
-  const NAME=["braun","rot","orange","gelb","grün","blau","violett","grau","weiß","schwarz"];
+  const NAME=["brown","red","orange","yellow","green","blue","violet","grey","white","black"];
   const COL=["#8b5a2b","#d4362f","#f08a1c","#f2d02b","#2e9e4f","#2f6fd6","#8a4fc6","#9aa0a6","#ffffff","#151515"];
   const wy=n=>46+(n-1)*27;
   const oled=[["GND",2],["VDD",1],["SCL",4],["SDA",3]], enc=[["GND",8],["+",9],["SW",7],["DT",6],["CLK",5]];
   const oy=i=>66+i*24, ey=i=>200+i*24;
   const L0=232, L1=296, BX=404, BW=160;
   const wire=(d,n)=>`<path d="${d}" fill="none" stroke="var(--wire-edge)" stroke-width="6" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${COL[n-1]}" stroke-width="4" stroke-linecap="round"/>`;
-  let s=`<figure class="wire"><div class="wscroll"><svg viewBox="0 0 568 330" role="img" aria-label="Verdrahtung J5 zu OLED und KY-040">`;
-  s+=`<text x="4" y="20" class="wt">J5 von oben</text>`;
+  let s=`<figure class="wire"><div class="wscroll"><svg viewBox="0 0 568 330" role="img" aria-label="Wiring J5 to OLED and KY-040">`;
+  s+=`<text x="4" y="20" class="wt">J5 from above</text>`;
   s+=`<rect x="24" y="34" width="70" height="150" rx="5" fill="var(--sw-shroud)" stroke="var(--fg)" stroke-width="1"/>`;
   s+=`<rect x="36" y="44" width="50" height="130" rx="2" fill="var(--sw-cavity)"/>`;
   s+=`<rect x="20" y="94" width="18" height="30" fill="var(--surface)" stroke="var(--fg)" stroke-width="1"/>`;
-  s+=`<text x="0" y="140" class="ws">Nut</text>`;
+  s+=`<text x="0" y="140" class="ws">Key slot</text>`;
   for(let r=0;r<5;r++){ for(let c=0;c<2;c++){ const n=r*2+c+1, x=c?74:48, y=59+r*25;
     s+= n===1? `<rect x="${x-8}" y="${y-8}" width="16" height="16" rx="2" fill="#d8b85a"/>` : `<circle cx="${x}" cy="${y}" r="8" fill="#d8b85a"/>`;
     s+=`<text x="${x}" y="${y+4}" text-anchor="middle" class="wn">${n}</text>`; } }
-  s+=`<text x="4" y="206" class="ws">Pin 1 = eckig</text>`;
-  s+=`<text x="4" y="222" class="ws">(oben links)</text>`;
-  s+=`<text x="4" y="246" class="ws">Ader n = Pin n</text>`;
-  s+=`<text x="112" y="20" class="wt">Flachbandkabel</text>`;
+  s+=`<text x="4" y="206" class="ws">Pin 1 = square</text>`;
+  s+=`<text x="4" y="222" class="ws">(top left)</text>`;
+  s+=`<text x="4" y="246" class="ws">Wire n = pin n</text>`;
+  s+=`<text x="112" y="20" class="wt">Ribbon cable</text>`;
   for(let n=1;n<=10;n++){ const y=wy(n);
     s+=`<text x="112" y="${y+4}" class="wn2">${n}</text><text x="130" y="${y+4}" class="wc">${NAME[n-1]}</text><text x="184" y="${y+4}" class="ws">${SIG[n-1]}</text>`;
     s+=wire(`M ${L0} ${y} L ${n===10?L0+34:L1} ${y}`,n);
   }
-  s+=`<text x="${L0+44}" y="${wy(10)+4}" class="ws">abschneiden</text>`;
+  s+=`<text x="${L0+44}" y="${wy(10)+4}" class="ws">cut off</text>`;
   const box=(y0,h,title,sub)=>`<rect x="${BX}" y="${y0}" width="${BW}" height="${h}" rx="6" fill="var(--sw-mod)" stroke="var(--fg)" stroke-width="1"/><text x="${BX+100}" y="${y0+h/2-2}" text-anchor="middle" class="wt">${title}</text><text x="${BX+100}" y="${y0+h/2+15}" text-anchor="middle" class="ws">${sub}</text>`;
-  s+=box(46,112,"OLED 2,42″","SSD1309 · I2C");
-  s+=box(180,136,"KY-040","Drehencoder");
+  s+=box(46,112,"OLED 2.42″","SSD1309 · I2C");
+  s+=box(180,136,"KY-040","Rotary encoder");
   const link=(n,y,label)=>{ const y0=wy(n);
     return wire(`M ${L1} ${y0} C ${L1+58} ${y0}, ${BX-58} ${y}, ${BX} ${y}`,n)+`<circle cx="${BX}" cy="${y}" r="5" fill="#d8b85a" stroke="var(--fg)" stroke-width=".8"/><text x="${BX+12}" y="${y+4}" class="wp">${label}</text>`; };
   oled.forEach(([l,n],i)=>s+=link(n,oy(i),l));
   enc.forEach(([l,n],i)=>s+=link(n,ey(i),l));
-  s+=`</svg></div><figcaption>Aderfarben wie beim Regenbogen-Flachbandkabel (Farbcode wie bei Widerständen: 1 braun … 9 weiß, 10 schwarz). <b>Die Farben sagen nichts über Plus und Minus:</b> Rot ist GND, Plus sind Braun und Weiß. Die Pinnamen stehen auf den Modulen; die Reihenfolge der Pins am Modul ist hier von oben nach unten gezeichnet.</figcaption></figure>`;
+  s+=`</svg></div><figcaption>Wire colours as on the rainbow ribbon cable (same colour code as resistors: 1 brown … 9 white, 10 black). <b>The colours say nothing about plus and minus:</b> red is GND, plus is brown and white. The pin names are printed on the modules; the pin order on each module is drawn here from top to bottom.</figcaption></figure>`;
   return s;
 }
 
 function renderSteps(){
   const nav=document.getElementById("steps"); nav.innerHTML="";
   D.steps.forEach((s,i)=>{
-    const bt=document.createElement("button"); bt.type="button"; bt.textContent=i+1; bt.title=s.title; bt.setAttribute("aria-label",`Schritt ${i+1}: ${s.title}`);
+    const bt=document.createElement("button"); bt.type="button"; bt.textContent=i+1; bt.title=s.title; bt.setAttribute("aria-label",`Step ${i+1}: ${s.title}`);
     if(i===cur) bt.setAttribute("aria-current","step");
     if(s.refs.every(r=>done[r])) bt.classList.add("done");
     bt.addEventListener("click",()=>go(i)); nav.appendChild(bt);
   });
   const s=D.steps[cur], card=document.getElementById("stepcard");
-  let h=`<div class="eyebrow">Schritt ${cur+1} von ${D.steps.length}</div><h2>${esc(s.title)}</h2><ul class="tips">${s.tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
+  let h=`<div class="eyebrow">Step ${cur+1} of ${D.steps.length}</div><h2>${esc(s.title)}</h2><ul class="tips">${s.tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
   if(s.id==="res"){
-    h+=`<div class="tbl"><table><thead><tr><th>Wert</th><th>Stück</th><th>Ringe (5 · Metallschicht 1 %)</th><th>Positionen</th></tr></thead><tbody>`+
+    h+=`<div class="tbl"><table><thead><tr><th>Value</th><th>Qty</th><th>Bands (5 · metal film 1 %)</th><th>Positions</th></tr></thead><tbody>`+
       D.rtable.map(g=>`<tr><td><b>${esc(g.ohm)}</b></td><td>${g.refs.length}</td><td>${bandChip(g.b5)}<div class="names">${esc(bandNames(g.b5))}</div></td><td class="refs">${g.refs.join(" ")}</td></tr>`).join("")+
       `</tbody></table></div>`;
   }
@@ -421,14 +422,14 @@ function renderSteps(){
   h+=`<div class="rows">`+s.refs.map(r=>{
     const p=partInfo(r);
     let rb="";
-    if(p.type==="res") rb=`<div class="rb">${bandChip(p.b5)}<span>${esc(bandNames(p.b5))}</span><span>4 Ringe: ${esc(bandNames(p.b4))}</span></div>`;
+    if(p.type==="res") rb=`<div class="rb">${bandChip(p.b5)}<span>${esc(bandNames(p.b5))}</span><span>4 bands: ${esc(bandNames(p.b4))}</span></div>`;
     const val = p.type==="res"? p.ohm : p.val;
     return `<div class="row${done[r]?" checked":""}${selRef===r?" cur":""}" data-ref="${r}" tabindex="0">
-      <input type="checkbox" ${done[r]?"checked":""} aria-label="${r} erledigt">
+      <input type="checkbox" ${done[r]?"checked":""} aria-label="${r} done">
       <span class="ref">${r}</span><span class="val">${esc(val)}</span>${rb}<span class="hint">${esc(p.hint)}</span></div>`;
   }).join("")+`</div>`;
-  h+=`<div class="nav"><button type="button" id="prev" ${cur===0?"disabled":""}>← Zurück</button><button type="button" id="next" ${cur===D.steps.length-1?"disabled":""}>Weiter →</button></div>`;
-  if(cur===D.steps.length-1) h+=`<p class="note">Die Haken werden nur in diesem Browser gespeichert.</p>`;
+  h+=`<div class="nav"><button type="button" id="prev" ${cur===0?"disabled":""}>← Back</button><button type="button" id="next" ${cur===D.steps.length-1?"disabled":""}>Next →</button></div>`;
+  if(cur===D.steps.length-1) h+=`<p class="note">The ticks are saved in this browser only.</p>`;
   card.innerHTML=h;
   card.querySelectorAll(".row").forEach(row=>{
     const r=row.dataset.ref, cb=row.querySelector("input");
@@ -448,16 +449,17 @@ function select(r,fromBoard){
 }
 function showSel(){
   const box=document.getElementById("selbox");
-  if(!selRef){ box.innerHTML=`<span class="sv">Auf ein Bauteil tippen, um Wert und Einbaurichtung zu sehen.</span>`; return; }
+  if(!selRef){ box.innerHTML=`<span class="sv">Tap a part to see its value and orientation.</span>`; return; }
   const p=partInfo(selRef), val=p.type==="res"?p.ohm:p.val;
-  box.innerHTML=`<b>${selRef}</b> · ${esc(val)} <span class="sv">· Schritt ${stepOf[selRef]+1}</span>${p.type==="res"?`<div style="margin-top:4px">${bandChip(p.b5)} <span class="sv">${esc(bandNames(p.b5))}</span></div>`:""}<div class="sv" style="margin-top:4px">${esc(p.hint)}</div>`;
+  box.innerHTML=`<b>${selRef}</b> · ${esc(val)} <span class="sv">· step ${stepOf[selRef]+1}</span>${p.type==="res"?`<div style="margin-top:4px">${bandChip(p.b5)} <span class="sv">${esc(bandNames(p.b5))}</span></div>`:""}<div class="sv" style="margin-top:4px">${esc(p.hint)}</div>`;
 }
 function go(i){ if(i<0||i>=D.steps.length) return; cur=i; selRef=null; saveStep(); render(); renderSteps(); showSel(); }
 function save(){ try{ localStorage.setItem("thc-best-done",JSON.stringify(done)); }catch(e){} }
 function saveStep(){ try{ localStorage.setItem("thc-best-step",String(cur)); }catch(e){} }
 function updateProgress(){
   const n=allRefs.length, k=allRefs.filter(r=>done[r]).length;
-  document.getElementById("progtxt").textContent=`${k} von ${n} erledigt`;
+  document.getElementById("progtxt").textContent=`${k} of ${n} done`;
+
   document.getElementById("progbar").style.width=(100*k/n)+"%";
 }
 document.getElementById("showall").addEventListener("change",e=>{ showAll=e.target.checked; render(); });

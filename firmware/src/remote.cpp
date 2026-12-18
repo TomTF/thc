@@ -1,5 +1,5 @@
 // ============================================================
-// remote.cpp — Protokoll für den Fernzugriff (siehe remote.h)
+// remote.cpp — protocol for remote access (see remote.h)
 // ============================================================
 #include "remote.h"
 #include <math.h>
@@ -9,9 +9,9 @@
 
 namespace Remote {
 
-// Über das Netz einstellbar: nur Prozessgrößen. Kalibrierung (Schritte/mm,
-// Spannungsskalierung, Beschleunigung) bleibt am Drehknopf, damit ein
-// falscher Wert aus der App die Mechanik nicht verstellt.
+// Settable over the network: process values only. Calibration (steps/mm,
+// voltage scaling, acceleration) stays on the knob, so that a
+// wrong value from the app does not mess up the mechanics.
 struct Range { const char* key; float lo, hi; };
 static const Range kRanges[] = {
   {"targetVolts",   50.0f,  220.0f},
@@ -36,7 +36,7 @@ static const char* skipWs(const char* p) {
   return p;
 }
 
-// Liest "…" ohne Escapes (die das Protokoll nicht braucht) nach out.
+// Reads "…" without escapes (which the protocol does not need) into out.
 static const char* readString(const char* p, char* out, size_t cap) {
   if (*p != '"') return nullptr;
   p++;

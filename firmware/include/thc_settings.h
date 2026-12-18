@@ -1,29 +1,29 @@
 // ============================================================
-// thc_settings.h — Laufzeit-Einstellungen, in NVS gespeichert
+// thc_settings.h — runtime settings, stored in NVS
 // ============================================================
 #pragma once
 #include <Arduino.h>
 #include <Preferences.h>
 
 struct ThcSettings {
-  float targetVolts   = 128.0f;  // Sollspannung [V] (aus Hypertherm Cut-Chart)
-  float deadbandVolts = 1.5f;    // Totband [V] — keine Korrektur innerhalb ±deadband
-  float gain          = 0.35f;   // P-Verstärkung [mm/s pro Volt Fehler]
-  float maxSpeed      = 12.0f;   // max. Z-Korrekturgeschwindigkeit [mm/s]
-  float accel         = 400.0f;  // Z-Beschleunigung [mm/s^2] (>= FluidNC-Z-Beschleunigung)
-  float stepsPerMm    = 400.0f;  // Z-Achse Schritte/mm (wie in FluidNC!)
-  float maxOffsetMm   = 8.0f;    // max. THC-Auslenkung nach OBEN ab Schnittbeginn [mm]
-  float maxDownMm     = 3.0f;    // max. THC-Auslenkung nach UNTEN ab Schnittbeginn [mm]
-  float voltScale     = 100.0f;  // Arc-V pro ADC-Volt: Teilerverhältnis 50:1 x Vorteiler 2:1
-  float voltOffset    = 0.0f;    // Kalibrier-Offset [V]
-  uint32_t pierceDelayMs = 500;  // Wartezeit nach Arc-OK bis THC regelt [ms]
-  float antiDiveDvDt  = 40.0f;   // Anti-Dive: Spannungsanstieg [V/s], ab dem eingefroren wird
-  float filterAlpha   = 0.15f;   // EMA-Filterkoeffizient der Spannungsmessung
-  float zRapid        = 40.0f;   // Durchreich-Geschwindigkeit für FluidNC-Z-Bewegungen bei Mux=THC [mm/s]
-  float stepsPerMmXY  = 0.0f;    // X/Y Schritte/mm für Corner-Lock (0 = Corner-Lock aus)
-  float cornerPct     = 80.0f;   // Corner-Lock: einfrieren unter x % der Schnittgeschwindigkeit
+  float targetVolts   = 128.0f;  // target voltage [V] (from Hypertherm cut chart)
+  float deadbandVolts = 1.5f;    // deadband [V] — no correction within ±deadband
+  float gain          = 0.35f;   // P gain [mm/s per volt of error]
+  float maxSpeed      = 12.0f;   // max. Z correction speed [mm/s]
+  float accel         = 400.0f;  // Z acceleration [mm/s^2] (>= FluidNC Z acceleration)
+  float stepsPerMm    = 400.0f;  // Z axis steps/mm (same as in FluidNC!)
+  float maxOffsetMm   = 8.0f;    // max. THC offset UPWARD from start of cut [mm]
+  float maxDownMm     = 3.0f;    // max. THC offset DOWNWARD from start of cut [mm]
+  float voltScale     = 100.0f;  // arc V per ADC volt: divider ratio 50:1 x prescaler 2:1
+  float voltOffset    = 0.0f;    // calibration offset [V]
+  uint32_t pierceDelayMs = 500;  // wait time after Arc-OK until the THC controls [ms]
+  float antiDiveDvDt  = 40.0f;   // anti-dive: voltage rise [V/s] above which height is frozen
+  float filterAlpha   = 0.15f;   // EMA filter coefficient of the voltage measurement
+  float zRapid        = 40.0f;   // pass-through speed for FluidNC Z moves while mux=THC [mm/s]
+  float stepsPerMmXY  = 0.0f;    // X/Y steps/mm for corner lock (0 = corner lock off)
+  float cornerPct     = 80.0f;   // corner lock: freeze below x % of cut speed
 
-  // Werte aus dem Flash nie ungeprüft übernehmen (kaputte/alte Einträge)
+  // never take values from flash unchecked (broken/old entries)
   static float clampf(float v, float lo, float hi, float def) {
     if (v != v) return def;                        // NaN
     return v < lo ? lo : (v > hi ? hi : v);

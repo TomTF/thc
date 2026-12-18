@@ -1,6 +1,6 @@
-// PC-Vorschau der OLED-Bildschirme: rendert ui_draw.cpp mit der echten
-// Adafruit_GFX-Bibliothek in einen 128x64-Puffer und schreibt PGM-Bilder.
-// Aufruf: siehe run_ui_preview.sh
+// PC preview of the OLED screens: renders ui_draw.cpp with the real
+// Adafruit_GFX library into a 128x64 buffer and writes PGM images.
+// Usage: see run_ui_preview.sh
 #include <Adafruit_GFX.h>
 #include <cstdio>
 #include "ui_draw.h"
@@ -24,26 +24,26 @@ int main() {
   UiDraw::MainView v{};
   v.state = "AUS"; v.soll = 128.0f; v.ist = 0.0f; v.adcOk = false; v.blink = true;
   v.deadband = 1.0f; v.showXY = true;
-  UiDraw::mainScreen(c, v); save(c, "2_aus_ohne_adc");
+  UiDraw::mainScreen(c, v); save(c, "2_off_no_adc");
 
   v.adcOk = true; v.editing = true; v.soll = 126.5f; v.savePending = true;
-  UiDraw::mainScreen(c, v); save(c, "3_soll_drehen");
+  UiDraw::mainScreen(c, v); save(c, "3_target_turning");
 
   v = {}; v.state = "AKTIV"; v.thcEngaged = true; v.soll = 128.0f; v.ist = 130.4f; v.adcOk = true;
   v.enOn = true; v.arcOn = true; v.deadband = 1.0f; v.offsetMm = -0.85f; v.showXY = true; v.vxy = 1850;
-  UiDraw::mainScreen(c, v); save(c, "4_aktiv");
+  UiDraw::mainScreen(c, v); save(c, "4_active");
 
   v.state = "HOLD DIVE"; v.ist = 121.7f; v.offsetMm = 1.25f;
   UiDraw::mainScreen(c, v); save(c, "5_hold");
 
   v.state = "AUS"; v.thcEngaged = false; v.enOn = false; v.arcOn = false; v.muxFault = true; v.lostMm = 0.4f;
-  UiDraw::mainScreen(c, v); save(c, "6_mux_fehler");
+  UiDraw::mainScreen(c, v); save(c, "6_mux_fault");
 
   UiDraw::MenuView m{"Totband", "V", 1.0f, 0.2f, 10.0f, 1, 0, 14};
-  UiDraw::menuScreen(c, m); save(c, "7_menue_totband");
+  UiDraw::menuScreen(c, m); save(c, "7_menu_deadband");
   m = {"Gain", "mm/s/V", 0.35f, 0.05f, 2.0f, 2, 1, 14};
-  UiDraw::menuScreen(c, m); save(c, "8_menue_gain");
+  UiDraw::menuScreen(c, m); save(c, "8_menu_gain");
   m = {"Ecke", "%", 60.0f, 0.0f, 100.0f, 0, 13, 14};
-  UiDraw::menuScreen(c, m); save(c, "9_menue_ende");
+  UiDraw::menuScreen(c, m); save(c, "9_menu_end");
   return 0;
 }

@@ -1,14 +1,14 @@
 // ============================================================
 // step_engine.cpp
-// - 40-kHz-Timer-ISR erzeugt Step/Dir mit Beschleunigungsrampe
-//   (reine Integer-Mathematik, Q28-Festkomma — kein Float in der ISR!)
-// - PCNT zählt die FluidNC-Schritte mit (Z richtungsrichtig, X/Y Betrag)
-// - Mux-Umschaltung mit Ruheprüfung und Rücklesen des SELECT-Pegels
+// - 40 kHz timer ISR generates step/dir with an acceleration ramp
+//   (pure integer math, Q28 fixed point — no float in the ISR!)
+// - PCNT counts the FluidNC steps (Z with direction, X/Y magnitude)
+// - Mux switching with an idle check and readback of the SELECT level
 //
-// Hinweis PCNT: Der Zähler springt beim Erreichen von h_lim/l_lim auf 0
-// zurück (kein 16-Bit-Wrap!). unwrap() korrigiert das. Voraussetzung:
-// weniger als 16384 Schritte zwischen zwei Abfragen (bei 5 ms Takt
-// entspricht das > 3 MHz Schrittrate — unkritisch).
+// Note on PCNT: the counter jumps back to 0 when it reaches h_lim/l_lim
+// (no 16-bit wrap!). unwrap() corrects that. Precondition:
+// fewer than 16384 steps between two reads (at a 5 ms cycle
+// that is > 3 MHz step rate — not critical).
 // ============================================================
 #include "step_engine.h"
 #include "thc_config.h"
@@ -19,10 +19,10 @@ namespace StepEngine {
 static hw_timer_t* sTimer = nullptr;
 static portMUX_TYPE sMux = portMUX_INITIALIZER_UNLOCKED;
 
-// Q28-Festkomma: 1.0 Schritt/Tick == (1 << 28) — fein genug auch für kleine Beschleunigungen
+// Q28 fixed point: 1.0 step/tick == (1 << 28) — fine enough even for small accelerations
 static constexpr int32_t Q = 28;
 static constexpr int32_t ONE = 1L << Q;
-// Max. 0,5 Schritt/Tick: Puls 1 Tick high + mind. 1 Tick low (20 kHz)
+// Max. 0.5 step/tick: pulse 1 tick high + at least 1 tick low (20 kHz)
 static constexpr int32_t VMAX_LIMIT_Q = ONE / 2;
 
 static constexpr pcnt_unit_t UNIT_Z = PCNT_UNIT_0;
@@ -31,13 +31,13 @@ static constexpr pcnt_unit_t UNIT_Y = PCNT_UNIT_2;
 static constexpr int16_t PCNT_H_LIM = 32767;
 static constexpr int16_t PCNT_L_LIM = -32768;
 
-// Vom ISR benutzte Zustände (32 Bit = atomar; Zugriff unter sMux)
-static volatile int32_t sTargetPos = 0;   // Schritte
-static volatile int32_t sCurPos    = 0;   // Schritte
-static volatile int32_t sVelQ      = 0;   // Schritte/Tick, Q28
-static volatile int32_t sVmaxQ     = 0;   // Schritte/Tick, Q28
-static volatile int32_t sAccQ      = 0;   // Schritte/Tick^2, Q28
-static volatile int32_t sPhaseQ    = 0;   // Q28-Phasenakkumulator
+// State used by the ISR (32 bit = atomic; access under sMux)
+static volatile int32_t sTargetPos = 0;   // steps
+static volatile int32_t sCurPos    = 0;   // steps
+static volatile int32_t sVelQ      = 0;   // steps/tick, Q28
+static volatile int32_t sVmaxQ     = 0;   // steps/tick, Q28
+static volatile int32_t sAccQ      = 0;   // steps/tick^2, Q28
+static volatile int32_t sPhaseQ    = 0;   // Q28 phase accumulator
 static volatile bool    sPulseHigh = false;
 static volatile bool    sLastDirUp = true;
 static volatile bool    sMuxThc    = false;
@@ -51,14 +51,14 @@ static void pcntUnit(pcnt_unit_t unit, int pulsePin, int ctrlPin) {
   cfg.ctrl_gpio_num  = ctrlPin;
   cfg.channel        = PCNT_CHANNEL_0;
   cfg.unit           = unit;
-  cfg.pos_mode       = PCNT_COUNT_INC;   // steigende Flanke zählt
+  cfg.pos_mode       = PCNT_COUNT_INC;   // rising edge counts
   cfg.neg_mode       = PCNT_COUNT_DIS;
   if (ctrlPin == PCNT_PIN_NOT_USED) {
     cfg.hctrl_mode = PCNT_MODE_KEEP;
     cfg.lctrl_mode = PCNT_MODE_KEEP;
   } else if (DIR_UP_LEVEL) {
-    cfg.hctrl_mode = PCNT_MODE_KEEP;     // DIR high  -> +1 (auf)
-    cfg.lctrl_mode = PCNT_MODE_REVERSE;  // DIR low   -> -1 (ab)
+    cfg.hctrl_mode = PCNT_MODE_KEEP;     // DIR high  -> +1 (up)
+    cfg.lctrl_mode = PCNT_MODE_REVERSE;  // DIR low   -> -1 (down)
   } else {
     cfg.hctrl_mode = PCNT_MODE_REVERSE;
     cfg.lctrl_mode = PCNT_MODE_KEEP;
@@ -66,7 +66,7 @@ static void pcntUnit(pcnt_unit_t unit, int pulsePin, int ctrlPin) {
   cfg.counter_h_lim = PCNT_H_LIM;
   cfg.counter_l_lim = PCNT_L_LIM;
   pcnt_unit_config(&cfg);
-  pcnt_set_filter_value(unit, 100);  // ~1,25 µs Glitchfilter
+  pcnt_set_filter_value(unit, 100);  // ~1.25 µs glitch filter
   pcnt_filter_enable(unit);
   pcnt_counter_pause(unit);
   pcnt_counter_clear(unit);
@@ -79,12 +79,12 @@ static inline int16_t pcntRead(pcnt_unit_t unit) {
   return v;
 }
 
-// Delta mit Korrektur des Grenzwert-Resets (h_lim/l_lim -> 0)
+// Delta with correction of the limit reset (h_lim/l_lim -> 0)
 static int32_t unwrap(int16_t now, int16_t& last) {
   int32_t d = (int32_t)now - (int32_t)last;
   last = now;
-  if (d < -16384)      d += PCNT_H_LIM;   // h_lim erreicht, auf 0 gesprungen
-  else if (d > 16384)  d += PCNT_L_LIM;   // l_lim erreicht, auf 0 gesprungen
+  if (d < -16384)      d += PCNT_H_LIM;   // h_lim reached, jumped to 0
+  else if (d > 16384)  d += PCNT_L_LIM;   // l_lim reached, jumped to 0
   return d;
 }
 
@@ -95,12 +95,12 @@ void fetchXYDelta(int32_t& dx, int32_t& dy) {
   dy = unwrap(pcntRead(UNIT_Y), sYLast);
 }
 
-// ---------- Schrittgenerator-ISR ----------
+// ---------- Step generator ISR ----------
 static void IRAM_ATTR onTick() {
   portENTER_CRITICAL_ISR(&sMux);
 
-  // Laufenden Puls beenden (Pulsbreite = 1 Tick = 25 µs). In diesem Tick
-  // keinen neuen Puls starten: mindestens 1 Tick Low-Zeit.
+  // End the running pulse (pulse width = 1 tick = 25 µs). Do not start a new
+  // pulse in this tick: at least 1 tick of low time.
   bool lowGuard = false;
   if (sPulseHigh) {
     GPIO.out_w1tc = (1UL << PIN_ZSTEP_OUT);
@@ -113,21 +113,21 @@ static void IRAM_ATTR onTick() {
 
   if (err == 0 && vel == 0) { sPhaseQ = 0; portEXIT_CRITICAL_ISR(&sMux); return; }
 
-  // Bremsweg in ganzen Schritten: v^2 / (2a)  (v,a in Q28)
+  // Braking distance in whole steps: v^2 / (2a)  (v,a in Q28)
   int64_t v = (int64_t)(vel < 0 ? -vel : vel);
   int64_t stopDist = (sAccQ > 0) ? (v * v) / ((int64_t)2 * sAccQ * ONE) : 0;
 
-  // Ziel erreicht und Bremsweg < 1 Schritt: sofort anhalten. Ohne diese Zeile
-  // summiert sich die Restgeschwindigkeit weiter auf, der Generator gibt einen
-  // Schritt zu viel aus, kehrt um und pendelt dauerhaft um das Ziel.
+  // Target reached and braking distance < 1 step: stop immediately. Without this
+  // line the residual speed keeps adding up, the generator outputs one step too
+  // many, reverses, and keeps oscillating around the target.
   if (err == 0 && stopDist == 0) { sVelQ = 0; sPhaseQ = 0; portEXIT_CRITICAL_ISR(&sMux); return; }
 
   int32_t want = (err > 0) ? 1 : (err < 0 ? -1 : 0);
 
   if (want > 0) {
-    if (vel < 0)                       vel += sAccQ;            // erst abbremsen
-    else if (stopDist >= err)          vel -= sAccQ;            // rechtzeitig bremsen
-    else                               vel += sAccQ;            // beschleunigen
+    if (vel < 0)                       vel += sAccQ;            // decelerate first
+    else if (stopDist >= err)          vel -= sAccQ;            // brake in time
+    else                               vel += sAccQ;            // accelerate
   } else if (want < 0) {
     if (vel > 0)                       vel -= sAccQ;
     else if (stopDist >= -err)         vel += sAccQ;
@@ -140,7 +140,7 @@ static void IRAM_ATTR onTick() {
   if (vel >  sVmaxQ) vel =  sVmaxQ;
   if (vel < -sVmaxQ) vel = -sVmaxQ;
 
-  // Kriechgang erzwingen, damit das letzte Inkrement erreicht wird
+  // Force creep speed so the last increment is reached
   if (vel == 0 && want != 0) vel = want * (sAccQ > 0 ? sAccQ : 1);
 
   sVelQ = vel;
@@ -154,13 +154,13 @@ static void IRAM_ATTR onTick() {
     bool dirUp = stepUp;
     bool dirLevel = DIR_UP_LEVEL ? dirUp : !dirUp;
     if (lowGuard) {
-      sPhaseQ += dirUp ? ONE : -ONE;  // Schritt im nächsten Tick ausgeben
+      sPhaseQ += dirUp ? ONE : -ONE;  // output the step in the next tick
     } else if (dirUp != sLastDirUp) {
-      // Richtungswechsel: DIR jetzt setzen, Step erst im nächsten Tick
+      // Direction change: set DIR now, step only in the next tick
       if (dirLevel) GPIO.out_w1ts = (1UL << PIN_ZDIR_OUT);
       else          GPIO.out_w1tc = (1UL << PIN_ZDIR_OUT);
       sLastDirUp = dirUp;
-      sPhaseQ += dirUp ? ONE : -ONE;  // Schritt zurückstellen
+      sPhaseQ += dirUp ? ONE : -ONE;  // defer the step
     } else {
       GPIO.out_w1ts = (1UL << PIN_ZSTEP_OUT);
       sPulseHigh = true;
@@ -175,7 +175,7 @@ void setKinematics(float stepsPerMm, float maxSpeedMmS, float accelMmS2) {
   float vmaxStepsTick = maxSpeedMmS * stepsPerMm / (float)STEPGEN_TICK_HZ;
   float accStepsTick2 = accelMmS2 * stepsPerMm /
                         ((float)STEPGEN_TICK_HZ * (float)STEPGEN_TICK_HZ);
-  if (vmaxStepsTick > 0.5f) vmaxStepsTick = 0.5f;          // vor dem Cast begrenzen (kein Überlauf)
+  if (vmaxStepsTick > 0.5f) vmaxStepsTick = 0.5f;          // limit before the cast (no overflow)
   int32_t vmaxQ = (int32_t)(vmaxStepsTick * ONE);
   int32_t accQ  = (int32_t)(accStepsTick2 * ONE);
   if (vmaxQ > VMAX_LIMIT_Q) vmaxQ = VMAX_LIMIT_Q;
@@ -205,7 +205,7 @@ void begin(float stepsPerMm, float maxSpeedMmS, float accelMmS2) {
 
   setKinematics(stepsPerMm, maxSpeedMmS, accelMmS2);
 
-  // 40-kHz-Timer: 80 MHz / 80 = 1 MHz, Alarm alle 25 µs
+  // 40 kHz timer: 80 MHz / 80 = 1 MHz, alarm every 25 µs
   sTimer = timerBegin(0, 80, true);
   timerAttachInterrupt(sTimer, &onTick, true);
   timerAlarmWrite(sTimer, 1000000UL / STEPGEN_TICK_HZ, true);
@@ -227,10 +227,10 @@ void forceFluidnc() {
 Switch switchToThc(bool& ambiguous) {
   ambiguous = false;
   int16_t c1 = pcntRead(UNIT_Z);
-  if (c1 != sZLast) return Switch::BUSY;          // FluidNC-Schritte noch nicht abgeholt
+  if (c1 != sZLast) return Switch::BUSY;          // FluidNC steps not fetched yet
 
-  // ESP-DIR auf aktuellen FluidNC-DIR-Pegel setzen: der Treiber sieht beim
-  // Umschalten keinen Richtungswechsel ohne Setup-Zeit.
+  // Set ESP DIR to the current FluidNC DIR level: that way the driver sees no
+  // direction change without setup time when switching.
   bool fnDirLevel = digitalRead(PIN_ZDIR_IN) == HIGH;
   portENTER_CRITICAL(&sMux);
   if (fnDirLevel) GPIO.out_w1ts = (1UL << PIN_ZDIR_OUT);
@@ -251,7 +251,7 @@ Switch switchToThc(bool& ambiguous) {
 Switch switchToFluidnc(bool& ambiguous) {
   ambiguous = false;
   int16_t c1 = pcntRead(UNIT_Z);
-  if (c1 != sZLast) return Switch::BUSY;          // FluidNC-Schritte noch nicht abgeholt
+  if (c1 != sZLast) return Switch::BUSY;          // FluidNC steps not fetched yet
   portENTER_CRITICAL(&sMux);
   bool idle = (sTargetPos == sCurPos) && !sPulseHigh;
   if (idle) {
@@ -280,8 +280,8 @@ int32_t distanceToGo() {
 }
 
 void syncPosition(int32_t deltaFromFluidnc) {
-  // Im Passthrough bewegen FluidNC-Pulse die Achse direkt über den Mux;
-  // Ist- und Zielposition folgen nur nach, damit alles konsistent bleibt.
+  // In passthrough, FluidNC pulses move the axis directly through the mux;
+  // actual and target position only follow along so everything stays consistent.
   portENTER_CRITICAL(&sMux);
   sCurPos    += deltaFromFluidnc;
   sTargetPos  = sCurPos;

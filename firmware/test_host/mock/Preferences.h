@@ -1,4 +1,4 @@
-// Ersatz für ESP32 Preferences (NVS) im PC-Test: liefert immer die Standardwerte.
+// Stand-in for ESP32 Preferences (NVS) in the PC test: always returns the defaults.
 #pragma once
 #include <cstdint>
 class Preferences {

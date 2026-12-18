@@ -1,4 +1,4 @@
-"Referenz","Wert","Footprint","Menge"
+"Reference","Value","Footprint","Qty"
 "C1","47µ/50V","Capacitor_THT:CP_Radial_D8.0mm_P3.50mm","1"
 "C2","22µ/25V","Capacitor_THT:CP_Radial_D6.3mm_P2.50mm","1"
 "C3,C5,C10,C13,C14,C15","100n","Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm","6"

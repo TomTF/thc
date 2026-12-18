@@ -1,4 +1,4 @@
-// Minimaler Arduino/ESP32-Ersatz für den PC-Test (test_host). Nicht für das Gerät!
+// Minimal Arduino/ESP32 stand-in for the PC test (test_host). Not for the device!
 #pragma once
 #include <cstdint>
 #include <cmath>
@@ -15,7 +15,7 @@
 #define F(x) (x)
 #define constrain(v, lo, hi) ((v) < (lo) ? (lo) : ((v) > (hi) ? (hi) : (v)))
 
-// ---- von der Simulation bereitgestellt (test_main.cpp)
+// ---- provided by the simulation (test_main.cpp)
 uint32_t millis();
 uint32_t micros();
 void delayMicroseconds(uint32_t us);
@@ -37,7 +37,7 @@ struct SerialMock {
 };
 extern SerialMock Serial;
 
-// ---- FreeRTOS-Spinlocks (Single-Thread-Simulation: keine Wirkung)
+// ---- FreeRTOS spinlocks (single-thread simulation: no effect)
 struct portMUX_TYPE { int dummy; };
 #define portMUX_INITIALIZER_UNLOCKED {0}
 #define portENTER_CRITICAL(m) ((void)(m))
@@ -45,14 +45,14 @@ struct portMUX_TYPE { int dummy; };
 #define portENTER_CRITICAL_ISR(m) ((void)(m))
 #define portEXIT_CRITICAL_ISR(m) ((void)(m))
 
-// ---- Hardware-Timer
+// ---- Hardware timer
 struct hw_timer_t { void (*fn)(); };
 hw_timer_t* timerBegin(int num, int div, bool up);
 void timerAttachInterrupt(hw_timer_t* t, void (*fn)(), bool edge);
 void timerAlarmWrite(hw_timer_t* t, uint64_t v, bool reload);
 void timerAlarmEnable(hw_timer_t* t);
 
-// ---- GPIO-Register (out_w1ts / out_w1tc)
+// ---- GPIO registers (out_w1ts / out_w1tc)
 struct GpioSetReg { GpioSetReg& operator=(unsigned long v) { sim_gpio_set((uint32_t)v); return *this; } };
 struct GpioClrReg { GpioClrReg& operator=(unsigned long v) { sim_gpio_clr((uint32_t)v); return *this; } };
 struct GpioDev { GpioSetReg out_w1ts; GpioClrReg out_w1tc; };

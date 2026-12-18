@@ -1,263 +1,263 @@
-# ESP32-THC: Brennerhöhenregelung für Plasma-CNC
+# ESP32-THC: torch height control for a plasma CNC
 
-> **English summary:** A self-built torch height control (THC) for a plasma CNC with a Hypertherm Powermax 45 SYNC and an Elecrow Corgi board running FluidNC. An ESP32 measures the divided arc voltage through an isolated ADS1115 and corrects the Z axis by taking over the Z step/dir signals through a hardware multiplexer, without FluidNC losing its Z position. This repo holds the KiCad board, the firmware (PlatformIO), and the build and wiring docs, all in German.
+A self-built torch height control (THC) for a plasma CNC with a Hypertherm Powermax 45 SYNC and an Elecrow Corgi board running FluidNC.
 
-Der THC misst die Lichtbogenspannung am geteilten Ausgang des Powermax (CPC-Port, interner Teiler 50:1, auf der Platine noch einmal 2:1). Ein ADS1115 misst sie auf einer galvanisch getrennten Messinsel. Liegt die Spannung über dem Sollwert aus dem Cut-Chart, steht der Brenner zu hoch, und der THC fährt Z nach unten, liegt sie darunter, fährt er Z nach oben.
+The THC measures the arc voltage at the divided output of the Powermax (CPC port, internal divider 50:1, divided again 2:1 on the board). An ADS1115 measures it on a galvanically isolated measurement island. If the voltage is above the target value from the cut chart, the torch is too high and the THC moves Z down; if it is below, it moves Z up.
 
-FluidNC hat keinen THC-Eingang. Deshalb sitzt die Platine zwischen Corgi und Z-Treiber: Ein 74ACT157 leitet normalerweise die Z-Schritte von FluidNC durch. Gibt der G-Code mit `M62 P0` den THC frei, erzeugt der ESP32 die Z-Schritte selbst, zählt die Schritte von FluidNC per Hardware-Zähler mit und reicht sie weiter. Nach dem Schnitt baut er seine Korrektur wieder ab und gibt die Achse zurück, ohne dass FluidNC die Z-Position verliert.
+FluidNC has no THC input. That is why the board sits between the Corgi and the Z driver: a 74ACT157 normally passes the Z steps from FluidNC straight through. When the G-code enables the THC with `M62 P0`, the ESP32 generates the Z steps itself, counts the FluidNC steps with a hardware counter and passes them on. After the cut it removes its correction again and hands the axis back, without FluidNC losing its Z position.
 
-Über WLAN schickt der THC seinen Zustand per WebSocket an [Kerf](https://github.com/TomTF/kerf).
+Over Wi-Fi the THC sends its state via WebSocket to [Kerf](https://github.com/TomTF/kerf).
 
-**Stand:** Platine und Firmware sind entworfen, die Firmware besteht den PC-Simulationstest. Auf echter Hardware ist der THC noch nicht getestet (siehe [Stand](#stand)).
+**Status:** Board and firmware are designed, and the firmware passes the PC simulation test. The THC has not yet been tested on real hardware (see [Status](#status)).
 
-## Bilder
+## Pictures
 
-| Oberseite | Unterseite |
+| Top | Bottom |
 |---|---|
-| <img src="pcb/fertigung/THC_top.png" alt="THC-Platine Rev A, Oberseite" width="420"> | <img src="pcb/fertigung/THC_bottom.png" alt="THC-Platine Rev A, Unterseite" width="420"> |
+| <img src="pcb/fabrication/THC_top.png" alt="THC board Rev A, top side" width="420"> | <img src="pcb/fabrication/THC_bottom.png" alt="THC board Rev A, bottom side" width="420"> |
 
-Platine Rev A, 150 × 100 mm, 2 Lagen, bis auf den ISO1540 nur bedrahtete Bauteile und steckbare Module. Die isolierte Messinsel liegt unten rechts. Schaltplan als PDF: [pcb/THC_Schaltplan.pdf](pcb/THC_Schaltplan.pdf).
+Board Rev A, 150 × 100 mm, 2 layers, through-hole parts and plug-in modules only, except for the ISO1540. The isolated measurement island is at the bottom right. Schematic as PDF: [pcb/THC_schematic.pdf](pcb/THC_schematic.pdf).
 
-<img src="docs/oled_bildschirme.png" alt="OLED-Bildschirme: Startbild, Hauptanzeige in AUS, AKTIV, HOLD, Mux-Fehler und Menü" width="700">
+<img src="docs/oled_screens.png" alt="OLED screens: splash screen, main screen in AUS, AKTIV, HOLD, mux error and menu" width="700">
 
-Die OLED-Bildschirme, am PC gerendert mit `firmware/test_host/ui_preview/` (siehe [Tests am PC](#tests-am-pc)).
+The OLED screens, rendered on the PC with `firmware/test_host/ui_preview/` (see [Tests on the PC](#tests-on-the-pc)). The display texts are in German; the English meaning is given in brackets below where it matters.
 
-## Funktionen
+## Features
 
-**Regelung** ([thc_controller.cpp](firmware/src/thc_controller.cpp), Standardwerte aus [thc_settings.h](firmware/include/thc_settings.h))
+**Control** ([thc_controller.cpp](firmware/src/thc_controller.cpp), default values from [thc_settings.h](firmware/include/thc_settings.h))
 
-- Regelschleife mit 200 Hz, ADS1115 mit 860 Messungen/s, exponentieller Mittelwert (EMA) als Filter.
-- P-Regler mit Totband: Gain 0,35 mm/s pro Volt Abweichung, Totband ±1,5 V, höchstens 12 mm/s.
-- Zustände: AUS → WARTE ARC → PIERCE → AKTIV ⇄ HOLD → RÜCKZUG → AUS.
-- Auslenkung ab Schnittbeginn begrenzt: höchstens 8 mm nach oben und 3 mm nach unten.
-- HOLD friert die Höhe ein. Auslöser: `M63 P0` im Schnitt (EN), Spannungssprung über 40 V/s (Anti-Dive), XY-Geschwindigkeit unter 80 % der Schnittgeschwindigkeit (Corner-Lock), Spannung außerhalb 50–250 V (SPG), Messfehler (ADC).
-- Nach Bogen-Aus: Hat der THC abgesenkt, fährt er sofort hoch. Hat er angehoben, fährt er nie aktiv nach unten, sondern kürzt die nächste Aufwärtsbewegung von FluidNC (`G0 Z15` nach `M5`) um seinen Offset.
+- Control loop at 200 Hz, ADS1115 at 860 samples/s, exponential moving average (EMA) as filter.
+- P controller with deadband: gain 0.35 mm/s per volt of deviation, deadband ±1.5 V, at most 12 mm/s.
+- States: AUS (off) → WARTE ARC (wait for arc) → PIERCE → AKTIV (active) ⇄ HOLD → RÜCKZUG (retract) → AUS.
+- Travel from the start of the cut is limited: at most 8 mm up and 3 mm down.
+- HOLD freezes the height. Triggers: `M63 P0` during the cut (EN), voltage jump above 40 V/s (anti-dive), XY speed below 80 % of the cutting speed (corner lock), voltage outside 50–250 V (SPG, voltage), measurement error (ADC).
+- After arc off: if the THC has lowered the torch, it moves up immediately. If it has raised the torch, it never actively moves down; instead it shortens FluidNC's next upward move (`G0 Z15` after `M5`) by its offset.
 
-**Schrittgenerator** ([step_engine.cpp](firmware/src/step_engine.cpp))
+**Step generator** ([step_engine.cpp](firmware/src/step_engine.cpp))
 
-- Timer-Interrupt mit 40 kHz, Integer-Rechnung (Q28-Festkomma), Beschleunigungsrampe, höchstens 20.000 Schritte/s.
-- PCNT-Hardwarezähler für Z-Step/Dir von FluidNC und für X-/Y-Step (Corner-Lock).
-- Umschalten der Weiche erst, wenn Z seit 20 ms ruhig ist. Der SELECT-Pegel wird über GPIO13 zurückgelesen.
+- Timer interrupt at 40 kHz, integer math (Q28 fixed point), acceleration ramp, at most 20,000 steps/s.
+- PCNT hardware counters for Z step/dir from FluidNC and for X/Y step (corner lock).
+- The switch only changes over once Z has been idle for 20 ms. The SELECT level is read back via GPIO13.
 
-**Bedienteil** ([ui.cpp](firmware/src/ui.cpp), [Bedienteil.md](Bedienteil.md))
+**Control panel** ([ui.cpp](firmware/src/ui.cpp), [CONTROL_PANEL.md](CONTROL_PANEL.md))
 
-- OLED mit 128 × 64 Pixeln (I2C) und Drehencoder mit Taster, abgesetzt über ein 10-poliges Flachbandkabel an J5.
-- Hauptanzeige: Zustand, Soll- und Istspannung, Offset, XY-Geschwindigkeit. Sollspannung per Drehknopf in 0,5-V-Schritten.
-- Menü mit 14 Einstellungen, nur bei THC aus. Gespeichert wird im Flash (NVS), ebenfalls nur bei THC aus.
+- OLED with 128 × 64 pixels (I2C) and rotary encoder with push button, remote-mounted via a 10-pin ribbon cable on J5.
+- Main screen: state, target and actual voltage, offset, XY speed. Target voltage set with the knob in 0.5 V steps.
+- Menu with 14 settings, only when the THC is off. Settings are saved to flash (NVS), also only when the THC is off.
 
-**WLAN und Kerf** ([net.cpp](firmware/src/net.cpp), [remote.h](firmware/include/remote.h))
+**Wi-Fi and Kerf** ([net.cpp](firmware/src/net.cpp), [remote.h](firmware/include/remote.h))
 
-- Optional. Ohne eingerichtete Zugangsdaten bleibt das WLAN aus.
-- WebSocket `ws://thc-plasma.local:81/`, flaches JSON: Status 10-mal pro Sekunde, `get` und `set` für Prozesswerte.
-- Werte über das Netz werden nur bei THC aus und geschlossenem Menü übernommen. Kalibrierwerte (Schritte/mm, V-Skalierung, Beschleunigung) gibt es nur am Drehknopf.
-- Regelschleife und Schritt-Timer laufen auf Core 1, WLAN auf Core 0.
+- Optional. Without stored credentials, Wi-Fi stays off.
+- WebSocket `ws://thc-plasma.local:81/`, flat JSON: status 10 times per second, `get` and `set` for process values.
+- Values from the network are only accepted when the THC is off and the menu is closed. Calibration values (steps/mm, voltage scale, acceleration) can only be set with the knob.
+- Control loop and step timer run on core 1, Wi-Fi on core 0.
 
-**Sicherheitsverhalten**
+**Safety behavior**
 
-- Ein 10-kΩ-Pulldown stellt die Weiche auf FluidNC, sobald der ESP32 stromlos ist, bootet oder im Reset hängt.
-- Task-Watchdog: Hängt die Regelschleife länger als 1 s, startet der ESP32 neu, und die Weiche fällt auf FluidNC zurück.
-- Passt der zurückgelesene SELECT-Pegel nicht, schaltet die Firmware auf FluidNC und sperrt den THC, bis der Drehknopf 2 s gedrückt wird.
-- Mehr als 4000 FluidNC-Schritte in 5 ms gelten als Zählerfehler und schalten ebenfalls auf FluidNC.
-- Die Konfiguration des ADS1115 wird jede Sekunde zurückgelesen und bei Bedarf neu geschrieben. Bis dahin steht der THC in HOLD.
-- Torch-Start über ein PhotoMOS-Relais, das nur bei aktivem HIGH schaltet, mit RC-Startfilter (etwa 15 ms) gegen Pegelspitzen beim Hochfahren des Corgi.
+- A 10 kΩ pulldown sets the switch to FluidNC whenever the ESP32 is unpowered, booting or stuck in reset.
+- Task watchdog: if the control loop hangs for more than 1 s, the ESP32 restarts and the switch falls back to FluidNC.
+- If the SELECT level read back does not match, the firmware switches to FluidNC and locks the THC until the knob is held for 2 s.
+- More than 4000 FluidNC steps in 5 ms count as a counter error and also switch to FluidNC.
+- The ADS1115 configuration is read back every second and rewritten if needed. Until then the THC is in HOLD.
+- Torch start through a PhotoMOS relay that only switches on an active HIGH, with an RC start filter (about 15 ms) against level spikes while the Corgi boots.
 
-## Aufbau
+## Overview
 
 ```mermaid
 flowchart LR
-  PM["Powermax 45 SYNC<br/>CPC-Port"]
-  CORGI["Corgi mit FluidNC"]
-  ZDRV["Z-Schrittmotortreiber"]
+  PM["Powermax 45 SYNC<br/>CPC port"]
+  CORGI["Corgi with FluidNC"]
+  ZDRV["Z stepper driver"]
   KERF["Kerf"]
 
-  subgraph THC["THC-Platine Rev A"]
-    DIV["X7: Vorteiler 2:1<br/>R24/R25, C9"]
-    ADC["ADS1115<br/>isolierte Messinsel"]
-    ISO["ISO1540<br/>I2C-Isolator"]
+  subgraph THC["THC board Rev A"]
+    DIV["X7: pre-divider 2:1<br/>R24/R25, C9"]
+    ADC["ADS1115<br/>isolated measurement island"]
+    ISO["ISO1540<br/>I2C isolator"]
     ESP["ESP32 DevKit"]
-    MUX["74ACT157<br/>Step/Dir-Weiche"]
-    OPTO["Optokoppler<br/>U4, U5, U6"]
-    SSR["Startfilter +<br/>PhotoMOS U7"]
-    UI["OLED + Drehencoder<br/>(J5)"]
+    MUX["74ACT157<br/>step/dir switch"]
+    OPTO["Optocouplers<br/>U4, U5, U6"]
+    SSR["Start filter +<br/>PhotoMOS U7"]
+    UI["OLED + rotary encoder<br/>(J5)"]
   end
 
-  PM -- "CPC 5/6: Bogenspannung, 50:1 geteilt" --> DIV --> ADC --> ISO -- "I2C-Bus 1" --> ESP
-  PM -- "CPC 12/14: Arc-OK" --> OPTO
-  OPTO -- "Arc-OK" --> ESP
+  PM -- "CPC 5/6: arc voltage, divided 50:1" --> DIV --> ADC --> ISO -- "I2C bus 1" --> ESP
+  PM -- "CPC 12/14: arc OK" --> OPTO
+  OPTO -- "arc OK" --> ESP
   OPTO -- "arc_ok_pin" --> CORGI
-  CORGI -- "User-Out 0: M62/M63 P0" --> OPTO
-  OPTO -- "THC-Enable" --> ESP
-  CORGI -- "enable_pin: Torch Start" --> SSR -- "CPC 3/4, Not-Aus-Öffner in CPC 3" --> PM
-  CORGI -- "Z-Step/Dir (Eingang A)" --> MUX
-  CORGI -- "Z/X/Y-Step zum Mitzählen" --> ESP
-  ESP -- "Z-Step/Dir (Eingang B)" --> MUX
-  ESP -- "SELECT, Pulldown = FluidNC" --> MUX
+  CORGI -- "user out 0: M62/M63 P0" --> OPTO
+  OPTO -- "THC enable" --> ESP
+  CORGI -- "enable_pin: torch start" --> SSR -- "CPC 3/4, E-stop NC contact in CPC 3" --> PM
+  CORGI -- "Z step/dir (input A)" --> MUX
+  CORGI -- "Z/X/Y step for counting" --> ESP
+  ESP -- "Z step/dir (input B)" --> MUX
+  ESP -- "SELECT, pulldown = FluidNC" --> MUX
   MUX -- "X4" --> ZDRV
   UI --- ESP
-  ESP -. "WLAN, WebSocket Port 81" .-> KERF
+  ESP -. "Wi-Fi, WebSocket port 81" .-> KERF
 ```
 
-Die Messinsel wird über einen isolierten DC/DC-Wandler (TMA 0505S) und einen LP2950 mit 3,3 V versorgt. Das Z-Enable läuft direkt vom Corgi zum Treiber. Alle Pins und Klemmen stehen im [Baudokument](THC_Baudokument.md) (Abschnitt 3) und in [pcb/README.md](pcb/README.md).
+The measurement island is powered through an isolated DC/DC converter (TMA 0505S) and an LP2950 at 3.3 V. Z enable runs directly from the Corgi to the driver. All pins and terminals are listed in the [build guide](BUILD_GUIDE.md) (section 3) and in [pcb/README.md](pcb/README.md).
 
-## Was liegt wo
+## What is where
 
-| Pfad | Inhalt |
+| Path | Content |
 |---|---|
-| [THC_Baudokument.md](THC_Baudokument.md) | Gesamtbeschreibung: Funktionsprinzip, Powermax-Schnittstelle, Elektronik Block für Block, Pinbelegung, FluidNC- und CAM-Ablauf, Inbetriebnahme, Sicherheit |
-| [THC_Konzeptpruefung.md](THC_Konzeptpruefung.md) | Prüfung des Konzepts vor dem Platinenentwurf: gefundene Fehler, was umgesetzt ist, was offen bleibt |
-| [Einkaufsliste.md](Einkaufsliste.md) | Was wo bestellt wird (Bauteile-Kit, DigiKey, Module, Platine, Hypertherm-Kabel), mit Checkliste |
-| [Bestellung_DigiKey.csv](Bestellung_DigiKey.csv) | Upload-Datei für den BOM-Manager von DigiKey |
-| [Bedienteil.md](Bedienteil.md) | Display und Drehencoder an J5, Belegung des Flachbandkabels |
-| [fluidnc_plasma_snippet.yaml](fluidnc_plasma_snippet.yaml) | Ausschnitt für die FluidNC-Konfiguration und Beispiel-G-Code |
-| [THC_Bestueckung.html](THC_Bestueckung.html) | Interaktiver Bestückungsplan, Schritt für Schritt, mit Wert und Einbaurichtung je Bauteil |
-| [THC_Verdrahtungsplan.html](THC_Verdrahtungsplan.html) | Verdrahtung Klemme für Klemme in 7 Stationen, Leitungsliste, Gehäuse, Fehlersuche |
-| [THC_Platine_verstehen.html](THC_Platine_verstehen.html) | Erklärung jedes Bauteils und Signalwegs für Einsteiger |
-| [THC_Schaltung_live.html](THC_Schaltung_live.html) | Jeder Block als interaktive Schaltung mit berechneten Spannungen und Strömen |
-| [firmware/](firmware/) | PlatformIO-Projekt (Arduino-Framework, espressif32 6.7.0), Beschreibung in [firmware/README.md](firmware/README.md) |
-| [firmware/include/thc_config.h](firmware/include/thc_config.h) | Pinbelegung, Signalpolarität (`DIR_UP_LEVEL`), Zeiten und Grenzwerte |
-| [firmware/test_host/](firmware/test_host/) | PC-Simulationstest und Vorschau der OLED-Bildschirme |
-| [pcb/](pcb/) | KiCad-10-Projekt (Schaltplan, Platine, Zusatzregeln für Isolationsabstände), Schaltplan-PDF, Beschreibung in [pcb/README.md](pcb/README.md) |
-| [pcb/fertigung/](pcb/fertigung/) | Gerber und Bohrdaten ([THC_gerber.zip](pcb/fertigung/THC_gerber.zip), einzeln in `gerber/`), Stückliste [THC_BOM.csv](pcb/fertigung/THC_BOM.csv), Bestückungsplan [THC_Bestueckung.pdf](pcb/fertigung/THC_Bestueckung.pdf), Ansichten |
-| [pcb/gen/](pcb/gen/) | Python-Generatoren: `design.py` beschreibt die Schaltung, daraus erzeugen `gen_sch.py` und `gen_pcb.py` Schaltplan und Platine. `route.py` routet mit Freerouting (`THC.dsn`/`THC.ses` sind die Austauschdateien), `finish_pcb.py` legt die Kupferflächen an, `export_fab.sh` erzeugt die Fertigungsdaten, `gen_bestueckung.py` und `gen_explainer.py` die beiden HTML-Dokumente |
-| [docs/](docs/) | Bilder für dieses README |
+| [BUILD_GUIDE.md](BUILD_GUIDE.md) | Full description: operating principle, Powermax interface, electronics block by block, pinout, FluidNC and CAM workflow, commissioning, safety |
+| [DESIGN_REVIEW.md](DESIGN_REVIEW.md) | Review of the concept before the board layout: errors found, what has been implemented, what is still open |
+| [PARTS_LIST.md](PARTS_LIST.md) | What to order where (component kit, DigiKey, modules, board, Hypertherm cable), with checklist |
+| [digikey_order.csv](digikey_order.csv) | Upload file for the DigiKey BOM manager |
+| [CONTROL_PANEL.md](CONTROL_PANEL.md) | Display and rotary encoder on J5, ribbon cable pinout |
+| [fluidnc_plasma_snippet.yaml](fluidnc_plasma_snippet.yaml) | Excerpt for the FluidNC configuration and example G-code |
+| [assembly.html](assembly.html) | Interactive assembly plan, step by step, with value and orientation for each part |
+| [wiring.html](wiring.html) | Wiring terminal by terminal in 7 stations, cable list, enclosure, troubleshooting |
+| [board_explained.html](board_explained.html) | Explanation of every part and signal path for beginners |
+| [circuit_live.html](circuit_live.html) | Each block as an interactive circuit with calculated voltages and currents |
+| [firmware/](firmware/) | PlatformIO project (Arduino framework, espressif32 6.7.0), description in [firmware/README.md](firmware/README.md) |
+| [firmware/include/thc_config.h](firmware/include/thc_config.h) | Pinout, signal polarity (`DIR_UP_LEVEL`), timings and limits |
+| [firmware/test_host/](firmware/test_host/) | PC simulation test and preview of the OLED screens |
+| [pcb/](pcb/) | KiCad 10 project (schematic, board, extra rules for isolation clearances), schematic PDF, description in [pcb/README.md](pcb/README.md) |
+| [pcb/fabrication/](pcb/fabrication/) | Gerber and drill data ([THC_gerber.zip](pcb/fabrication/THC_gerber.zip), individual files in `gerber/`), BOM [THC_BOM.csv](pcb/fabrication/THC_BOM.csv), assembly drawing [THC_assembly.pdf](pcb/fabrication/THC_assembly.pdf), renders |
+| [pcb/gen/](pcb/gen/) | Python generators: `design.py` describes the circuit, from which `gen_sch.py` and `gen_pcb.py` generate schematic and board. `route.py` routes with Freerouting (`THC.dsn`/`THC.ses` are the exchange files), `finish_pcb.py` adds the copper zones, `export_fab.sh` creates the fabrication data, `gen_assembly.py` and `gen_explainer.py` the two HTML documents |
+| [docs/](docs/) | Images for this README |
 
-Die HTML-Dokumente öffnest du lokal im Browser (Doppelklick). GitHub zeigt von ihnen nur den Quelltext, also Repo klonen oder die Datei herunterladen. Sie brauchen keinen Server, nur die Schriften laden sie von Google Fonts nach.
+Open the HTML documents locally in a browser (double-click). GitHub only shows their source, so clone the repo or download the file. They need no server; only the fonts are loaded from Google Fonts.
 
-## Nachbauen
+## Build your own
 
-### 1. Teile bestellen
+### 1. Order parts
 
-- Die vollständige Stückliste der Platine ist [pcb/fertigung/THC_BOM.csv](pcb/fertigung/THC_BOM.csv).
-- Wie sie aufgeteilt bestellt wird, steht in [Einkaufsliste.md](Einkaufsliste.md): Widerstände, Kondensatoren, LEDs und PC817 aus einem Bauteile-Kit, der Rest über [Bestellung_DigiKey.csv](Bestellung_DigiKey.csv) (bei DigiKey unter „Liste hochladen“).
-- Die letzte Zeile der DigiKey-Liste (Adafruit 1085) **passt nicht** in J4. Streich sie und nimm ein ADS1115-Modul mit 10 Pins in einer Reihe (VDD GND SCL SDA ADDR ALRT A0 A1 A2 A3, z. B. „HW-198“).
-- Nicht auf der Stückliste: ESP32 DevKit mit 30 Pins im DOIT-Layout (Reihenabstand messen: 25,4 mm → J2, 22,86 mm → J3), OLED, Drehencoder (KY-040, 20 Impulse / 20 Rastungen), Hypertherm-CPC-Kabel mit offenen Enden, Not-Aus-Hilfskontakt (Öffner), geschirmtes Kabel LIYCY 2 × 0,5 mm², Metallgehäuse innen mindestens 155 × 105 × 50 mm, M3-Abstandsbolzen, davon einer aus Nylon.
-- Kritische Teile: **ISO1540** (nicht ISO1541), **TMA 0505S** (nicht B0505S), **74ACT157** (nicht HC/HCT), PhotoMOS **TLP222A** oder AQY212EH.
+- The complete BOM of the board is [pcb/fabrication/THC_BOM.csv](pcb/fabrication/THC_BOM.csv).
+- How it is split up for ordering is described in [PARTS_LIST.md](PARTS_LIST.md): resistors, capacitors, LEDs and PC817 from a component kit, the rest via [digikey_order.csv](digikey_order.csv) (at DigiKey under "Upload a List").
+- The last line of the DigiKey list (Adafruit 1085) **does not fit** J4. Delete it and use an ADS1115 module with 10 pins in a single row (VDD GND SCL SDA ADDR ALRT A0 A1 A2 A3, e.g. "HW-198").
+- Not on the BOM: ESP32 DevKit with 30 pins in the DOIT layout (measure the row spacing: 25.4 mm → J2, 22.86 mm → J3), OLED, rotary encoder (KY-040, 20 pulses / 20 detents), Hypertherm CPC cable with open ends, E-stop auxiliary contact (normally closed), shielded cable LIYCY 2 × 0.5 mm², metal enclosure with at least 155 × 105 × 50 mm inside, M3 standoffs, one of them nylon.
+- Critical parts: **ISO1540** (not ISO1541), **TMA 0505S** (not B0505S), **74ACT157** (not HC/HCT), PhotoMOS **TLP222A** or AQY212EH.
 
-### 2. Platine fertigen lassen
+### 2. Have the board made
 
-[pcb/fertigung/THC_gerber.zip](pcb/fertigung/THC_gerber.zip) beim Leiterplattenhersteller hochladen (z. B. JLCPCB, PCBWay, Aisler): 150 × 100 mm, 2 Lagen, FR4 1,6 mm, 35 µm Kupfer, HASL. Der Trennschlitz unter U10 liegt auf der Lage Edge.Cuts und muss mitgefräst werden.
+Upload [pcb/fabrication/THC_gerber.zip](pcb/fabrication/THC_gerber.zip) to a PCB maker (e.g. JLCPCB, PCBWay, Aisler): 150 × 100 mm, 2 layers, FR4 1.6 mm, 35 µm copper, HASL. The isolation slot under U10 is on the Edge.Cuts layer and must be milled as well.
 
-### 3. Bestücken
+### 3. Assemble
 
-- Interaktiv: [THC_Bestueckung.html](THC_Bestueckung.html), zum Ausdrucken: [THC_Bestueckung.pdf](pcb/fertigung/THC_Bestueckung.pdf).
-- Reihenfolge und Hinweise: [pcb/README.md, Abschnitt „Bestückung“](pcb/README.md#bestückung--reihenfolge). Der ISO1540 (einziges SMD-Teil) kommt zuerst. Das ADS1115-Modul steckt mit VDD links, Befestigungsloch H5 auf der Messinsel nur mit Nylon.
-- Vor dem ersten Einschalten die Messungen aus [pcb/README.md](pcb/README.md#prüfung-vor-dem-ersten-einschalten-ohne-esp32-ohne-module) machen. Wichtigste: GND ↔ GND_ISO muss offen sein (über 10 MΩ).
+- Interactive: [assembly.html](assembly.html), for printing: [THC_assembly.pdf](pcb/fabrication/THC_assembly.pdf).
+- Order and notes: [pcb/README.md, section "Assembly order"](pcb/README.md#assembly-order). The ISO1540 (the only SMD part) goes on first. The ADS1115 module plugs in with VDD on the left; mounting hole H5 on the measurement island takes nylon only.
+- Before powering up for the first time, do the measurements from [pcb/README.md](pcb/README.md#checks-before-first-power-up-no-esp32-no-modules). The most important one: GND ↔ GND_ISO must be open (above 10 MΩ).
 
-### 4. Firmware flashen
+### 4. Flash the firmware
 
-Mit [PlatformIO](https://platformio.org/) (VS Code-Erweiterung oder CLI):
+With [PlatformIO](https://platformio.org/) (VS Code extension or CLI):
 
 ```bash
 cd firmware
-pio run                 # kompilieren
-pio run -t upload       # auf das ESP32 DevKit flashen
-pio device monitor      # Statusausgabe, 115200 Baud
+pio run                 # compile
+pio run -t upload       # flash to the ESP32 DevKit
+pio device monitor      # status output, 115200 baud
 ```
 
-Vorher prüfen, ob das ESP32-Board eine Diode zwischen USB-5 V und VIN hat. Wenn nicht, beim Flashen die 24 V abklemmen.
+First check whether the ESP32 board has a diode between USB 5 V and VIN. If not, disconnect the 24 V while flashing.
 
-### 5. WLAN einrichten (optional)
+### 5. Set up Wi-Fi (optional)
 
-Nur nötig, wenn du Kerf nutzen willst. In der seriellen Konsole (115200 Baud, Zeilenende LF):
+Only needed if you want to use Kerf. In the serial console (115200 baud, line ending LF):
 
 ```text
-wifi <Name> <Passwort>
-wifi "Name mit Leerzeichen" <Passwort>
-wifi aus        # Zugangsdaten löschen, WLAN aus
-wifi            # Zustand anzeigen
+wifi <name> <password>
+wifi "name with spaces" <password>
+wifi aus        # delete credentials, Wi-Fi off ("aus" = off)
+wifi            # show status
 ```
 
-Die Zugangsdaten landen im Flash (NVS) des ESP32, nicht im Quellcode. Der THC übernimmt sie nur im Zustand AUS und startet dann neu. Danach ist er unter `ws://thc-plasma.local:81/` erreichbar.
+The credentials are stored in the ESP32's flash (NVS), not in the source code. The THC only takes them over in state AUS (off) and then restarts. After that it can be reached at `ws://thc-plasma.local:81/`.
 
-### 6. Verdrahten
+### 6. Wire it up
 
-- Schritt für Schritt: [THC_Verdrahtungsplan.html](THC_Verdrahtungsplan.html).
-- Klemmenbelegung als Tabelle: [pcb/README.md](pcb/README.md#klemmenbelegung).
-- Display und Encoder: [Bedienteil.md](Bedienteil.md).
-- Die Messleitung (X7 ↔ CPC 5/6) geschirmt verlegen, den Schirm nur am Plasmagerät auf PE.
+- Step by step: [wiring.html](wiring.html).
+- Terminal assignments as a table: [pcb/README.md](pcb/README.md#terminal-assignments).
+- Display and encoder: [CONTROL_PANEL.md](CONTROL_PANEL.md).
+- Run the measurement cable (X7 ↔ CPC 5/6) shielded, with the shield connected to PE at the plasma unit only.
 
-### 7. FluidNC konfigurieren
+### 7. Configure FluidNC
 
-[fluidnc_plasma_snippet.yaml](fluidnc_plasma_snippet.yaml) in die Corgi-Konfiguration übernehmen. Es enthält `PlasmaSpindle:` (Torch-Start und Arc-OK) und `user_outputs.digital0_pin` für die THC-Freigabe.
+Merge [fluidnc_plasma_snippet.yaml](fluidnc_plasma_snippet.yaml) into the Corgi configuration. It contains `PlasmaSpindle:` (torch start and arc OK) and `user_outputs.digital0_pin` for the THC enable.
 
-- Die `gpio.XX` sind Platzhalter. Trag die Pins aus deiner Corgi-Konfiguration ein.
-- Step-Pins aktiv HIGH lassen, also kein `:low` am `step_pin`. Sonst erzeugt jede Umschaltung der Weiche eine Flanke.
-- `Steps/mm Z` im THC-Menü muss gleich dem Wert der Z-Achse in FluidNC sein.
-- Der CAM-Postprozessor muss pro Schnitt `M62 P0` (THC an) und `M63 P0` (einfrieren/aus) setzen und nach `M5` immer nach oben freifahren. Ablauf und Regeln: [Baudokument, Abschnitt 6](THC_Baudokument.md#6-fluidnc-konfiguration-und-cam).
+- The `gpio.XX` entries are placeholders. Fill in the pins from your Corgi configuration.
+- Leave the step pins active HIGH, so no `:low` on `step_pin`. Otherwise every changeover of the switch creates an edge.
+- `Steps/mm Z` in the THC menu must equal the Z axis value in FluidNC.
+- The CAM post processor must emit `M62 P0` (THC on) and `M63 P0` (freeze/off) for each cut and always retract upwards after `M5`. Sequence and rules: [build guide, section 6](BUILD_GUIDE.md#6-fluidnc-configuration-and-cam).
 
-### 8. Inbetriebnahme und Einstellen
+### 8. Commissioning and tuning
 
-Der genaue Ablauf steht im [Baudokument, Abschnitt 7](THC_Baudokument.md#7-inbetriebnahme). Kurz:
+The full procedure is in the [build guide, section 7](BUILD_GUIDE.md#7-commissioning). In short:
 
-1. Ohne Plasma: Versorgung, I2C-Geräte im Serial-Log, Z von FluidNC verfahrbar (auch mit stromlosem ESP32).
-2. Kalibrieren: Labornetzteil an den Messeingang, Anzeige gegen `V-Skal` (100) und `V-Offset` abgleichen.
-3. Richtung: Spannung über Soll muss Z nach unten fahren. Sonst `DIR_UP_LEVEL` in [thc_config.h](firmware/include/thc_config.h) umdrehen.
-4. Reset-Test: ESP32 im Zustand AKTIV resetten, Z muss sofort wieder von FluidNC verfahrbar sein.
-5. Not-Aus-Test: Not-Aus gedrückt, `M3` → kein Durchgang zwischen CPC 3 und CPC 4.
-6. Trockenlauf ohne Brenner: Z-Position in FluidNC vor und nach dem Programm gleich, `amb=0` im Log.
-7. Erster Schnitt vorsichtig: Gain 0,2, Totband 3 V, Max. hoch 5 mm. Dann Gain erhöhen, bis die Fuge gleichmäßig ist, ohne dass Z pumpt.
+1. Without plasma: power supply, I2C devices in the serial log, Z can be jogged from FluidNC (also with the ESP32 unpowered).
+2. Calibrate: bench power supply on the measurement input, adjust the reading with `V-Skal` (voltage scale, 100) and `V-Offset`.
+3. Direction: a voltage above target must move Z down. If not, invert `DIR_UP_LEVEL` in [thc_config.h](firmware/include/thc_config.h).
+4. Reset test: reset the ESP32 in state AKTIV (active); Z must immediately be movable from FluidNC again.
+5. E-stop test: E-stop pressed, `M3` → no continuity between CPC 3 and CPC 4.
+6. Dry run without torch: Z position in FluidNC the same before and after the program, `amb=0` in the log.
+7. First cut, carefully: gain 0.2, deadband 3 V, max. up 5 mm. Then raise the gain until the kerf is even without Z pumping.
 
-Die Sollspannung kommt aus dem Cut-Chart des Powermax (Material, Blechdicke, Strom, Verschleißteile).
+The target voltage comes from the Powermax cut chart (material, sheet thickness, current, consumables).
 
-## Tests am PC
+## Tests on the PC
 
-Die Simulation kompiliert die echten Dateien `step_engine.cpp` und `thc_controller.cpp` gegen nachgebildete ESP32-Hardware und simuliert FluidNC, die Weiche, den Z-Motor und ein Blech mit wechselnder Höhe. Ein zweiter Test prüft das WebSocket-Protokoll (`remote.cpp`). Du brauchst nur `g++` (unter Windows z. B. MinGW):
+The simulation compiles the real files `step_engine.cpp` and `thc_controller.cpp` against mocked ESP32 hardware and simulates FluidNC, the switch, the Z motor and a sheet with changing height. A second test checks the WebSocket protocol (`remote.cpp`). All you need is `g++` (on Windows e.g. MinGW):
 
 ```bash
 sh firmware/test_host/run_tests.sh
 ```
 
-Erwartete Ausgabe am Ende: `90 Prüfungen, 0 Fehler` und `Fernzugriff: 22 Prüfungen, 0 Fehler`.
+Expected output at the end: `90 checks, 0 failures` and `Remote access: 22 checks, 0 failures`.
 
-Die OLED-Bildschirme lassen sich ebenfalls am PC rendern (braucht einmal `pio run`, damit die Adafruit-GFX-Bibliothek da ist):
+The OLED screens can also be rendered on the PC (needs one `pio run` first so the Adafruit GFX library is present):
 
 ```bash
 sh firmware/test_host/ui_preview/run_ui_preview.sh
 ```
 
-Nicht abgedeckt: echtes I2C-Verhalten, Bedienung des Menüs, das Zusammenspiel beider Kerne, ein FluidNC-Schritt genau im Umschaltmoment, Mindestpulsbreiten des Treibers. Das geht nur am Prüfstand.
+Not covered: real I2C behavior, operating the menu, the interaction of both cores, a FluidNC step exactly at the moment of changeover, minimum pulse widths of the driver. That can only be tested on the bench.
 
-## Stand
+## Status
 
-Stand Dezember 2026.
+As of December 2026.
 
-**Fertig**
+**Done**
 
-- Schaltplan und Platine Rev A: ERC und DRC ohne Fehler, auch mit den Abstandsregeln für Messinsel und Startkreis (Prüfstatus in [pcb/README.md](pcb/README.md#prüfstatus-12112026)).
-- Fertigungsdaten, Stückliste, Bestückungsplan.
-- Firmware mit WLAN-Schnittstelle für Kerf. PC-Test: 90 + 22 Prüfungen ohne Fehler.
-- Zwei unabhängige Review-Runden für Hardware und Firmware, Befunde eingearbeitet ([THC_Konzeptpruefung.md](THC_Konzeptpruefung.md)).
+- Schematic and board Rev A: ERC and DRC without errors, including the clearance rules for the measurement island and the start circuit (verification status in [pcb/README.md](pcb/README.md#verification-status-2026-11-12)).
+- Fabrication data, BOM, assembly plan.
+- Firmware with Wi-Fi interface for Kerf. PC test: 90 + 22 checks without failures.
+- Two independent review rounds for hardware and firmware, findings incorporated ([DESIGN_REVIEW.md](DESIGN_REVIEW.md)).
 
-**Noch nicht gemacht**
+**Not done yet**
 
-- Der THC ist noch nicht aufgebaut und nicht an der Maschine getestet. Die Maschine selbst ist auch noch nicht fertig.
-- Einige Teile sind noch nicht bestellt (siehe [Einkaufsliste.md](Einkaufsliste.md), „Noch offen“).
+- The THC has not been built yet and not tested on the machine. The machine itself is not finished yet either.
+- Some parts have not been ordered yet (see [PARTS_LIST.md](PARTS_LIST.md), "Still open").
 
-**Offene Punkte, die nur am Prüfstand oder an der Maschine zu klären sind**
+**Open points that can only be settled on the bench or on the machine**
 
-- Echtes I2C-Verhalten, Zusammenspiel der beiden Kerne, ein FluidNC-Schritt genau im Umschaltmoment.
-- Liefert der Corgi-Ausgang genug Strom für TRCH+ (kurz etwa 30 mA, dauerhaft etwa 8 mA)? Passt der Corgi-Eingang für AOK (Pull-up-Eingang, der Optokoppler zieht 3–7 mA)?
-- FluidNC-Snippet: `PlasmaSpindle` ist in FluidNC als experimentell markiert, der Schlüssel `off_on_alarm` ist ungeprüft.
-- Läuft der Schritt-Timer ohne Aussetzer, während das WLAN arbeitet? Hat das WLAN bei laufendem Plasma im Metallgehäuse Empfang?
-- Regelrichtung (`DIR_UP_LEVEL`) und I2C-Adresse des Displays.
+- Real I2C behavior, interaction of the two cores, a FluidNC step exactly at the moment of changeover.
+- Does the Corgi output supply enough current for TRCH+ (briefly about 30 mA, continuously about 8 mA)? Does the Corgi input suit AOK (pull-up input, the optocoupler sinks 3–7 mA)?
+- FluidNC snippet: `PlasmaSpindle` is marked experimental in FluidNC, and the key `off_on_alarm` is unverified.
+- Does the step timer run without dropouts while Wi-Fi is active? Does Wi-Fi have reception inside the metal enclosure while the plasma is running?
+- Control direction (`DIR_UP_LEVEL`) and I2C address of the display.
 
-**Hinweise zu den Dokumenten**
+**Notes on the documents**
 
-- Abschnitt 5 des Baudokuments beschreibt die Firmware noch ohne WLAN. Aktuell ist [firmware/README.md](firmware/README.md).
-- Das Baudokument nennt ein 0,96″-OLED (SSD1306). Gewählt ist inzwischen ein 2,42″-OLED mit SSD1309 ([Bedienteil.md](Bedienteil.md), [Einkaufsliste.md](Einkaufsliste.md)). Beide haben 128 × 64 Pixel und I2C, die Firmware nutzt den SSD1306-Treiber.
+- Section 5 of the build guide still describes the firmware without Wi-Fi. [firmware/README.md](firmware/README.md) is current.
+- The build guide mentions a 0.96″ OLED (SSD1306). The choice is now a 2.42″ OLED with SSD1309 ([CONTROL_PANEL.md](CONTROL_PANEL.md), [PARTS_LIST.md](PARTS_LIST.md)). Both have 128 × 64 pixels and I2C; the firmware uses the SSD1306 driver.
 
-## Sicherheit
+## Safety
 
-- **Hochspannung:** Die rohe Bogenspannung im Powermax liegt bei bis zu etwa 300 V DC (Leerlauf) und ist lebensgefährlich. Der THC wird nur an den geteilten Ausgang des CPC-Ports (Pin 5/6, interner Teiler 50:1) angeschlossen, nie direkt an Elektrode oder Werkstück. Am CPC-Anschluss nur bei gezogenem Netzstecker arbeiten. Hypertherm verlangt für die Maschinenschnittstelle qualifiziertes Personal.
-- **Isolation:** Der Teiler im Powermax ist nicht isoliert. Die Trennung macht die Messinsel der Platine (TMA 0505S, ISO1540, mindestens 4 mm Kupferabstand, Frässchlitz). GND_ISO darf nie mit GND verbunden werden, H5 nur mit Nylonschraube.
-- **Störungen:** Der Powermax 45 SYNC zündet per Blowback, nicht mit Hochfrequenz. Der Schneidstrom stört trotzdem stark: Elektronik ins Metallgehäuse, Messleitung geschirmt, Signalkabel getrennt von Motor- und Masseleitungen. Andere Plasmaquellen, vor allem solche mit HF-Zündung, sind hier nicht berücksichtigt.
-- **Not-Aus in Hardware:** Ein eigener Öffner-Kontakt des Not-Aus gehört in die Startleitung CPC 3. Er schaltet den Brenner unabhängig von Platine, Corgi und PhotoMOS ab. Vor dem ersten Schnitt testen. `off_on_alarm: true` in FluidNC lassen.
-- **Netz:** Die WebSocket-Schnittstelle hat keine Anmeldung. Jeder im selben Netz kann den Status lesen und bei THC aus Prozesswerte ändern. Nur im eigenen Netz betreiben.
-- **Eigenes Risiko:** Das ist ein Bastelprojekt, an echter Hardware noch nicht getestet. Nachbau und Betrieb auf eigene Gefahr, ohne Gewähr.
+- **High voltage:** The raw arc voltage inside the Powermax is up to about 300 V DC (open circuit) and is lethal. The THC connects only to the divided output of the CPC port (pins 5/6, internal divider 50:1), never directly to the electrode or workpiece. Work on the CPC connection only with the mains plug pulled. Hypertherm requires qualified personnel for the machine interface.
+- **Isolation:** The divider in the Powermax is not isolated. The isolation is done by the measurement island on the board (TMA 0505S, ISO1540, at least 4 mm copper clearance, milled slot). GND_ISO must never be connected to GND; H5 takes a nylon screw only.
+- **Interference:** The Powermax 45 SYNC starts by blowback, not by high frequency. The cutting current still causes heavy interference: put the electronics in a metal enclosure, shield the measurement cable, route signal cables separately from motor and ground cables. Other plasma sources, especially those with HF start, are not covered here.
+- **E-stop in hardware:** A separate normally closed contact of the E-stop belongs in the start line CPC 3. It shuts off the torch independently of the board, the Corgi and the PhotoMOS. Test it before the first cut. Leave `off_on_alarm: true` in FluidNC.
+- **Network:** The WebSocket interface has no authentication. Anyone on the same network can read the status and, while the THC is off, change process values. Only run it on your own network.
+- **Your own risk:** This is a hobby project, not yet tested on real hardware. Build and use at your own risk, without warranty.
 
-## Lizenz
+## License
 
-- Firmware sowie Test- und Generator-Skripte ([firmware/](firmware/), [pcb/gen/](pcb/gen/)): MIT, siehe [LICENSE-MIT](LICENSE-MIT).
-- Hardware, also Schaltplan, Platine und Fertigungsdaten ([pcb/](pcb/) ohne `pcb/gen/`), dazu die Bau- und Verdrahtungsdokumente: CERN Open Hardware Licence Version 2 – Permissive (CERN-OHL-P-2.0), siehe [LICENSE-CERN-OHL-P](LICENSE-CERN-OHL-P).
+- Firmware as well as test and generator scripts ([firmware/](firmware/), [pcb/gen/](pcb/gen/)): MIT, see [LICENSE-MIT](LICENSE-MIT).
+- Hardware, i.e. schematic, board and fabrication data ([pcb/](pcb/) except `pcb/gen/`), plus the build and wiring documents: CERN Open Hardware Licence Version 2 – Permissive (CERN-OHL-P-2.0), see [LICENSE-CERN-OHL-P](LICENSE-CERN-OHL-P).
 
-Die Übersicht steht in [LICENSE](LICENSE).
+The overview is in [LICENSE](LICENSE).

@@ -1,15 +1,15 @@
 // ============================================================
 // ui.cpp
-// Hauptbildschirm: Soll-/Ist-Spannung, Zustand, Offset.
-//   Drehen         -> Sollspannung in 0,5-V-Schritten
-//   Kurzer Druck   -> Einstellmenü (Drehen = Wert, Druck = nächster Punkt)
-//   Menüende       -> Einstellungen werden in NVS gespeichert
+// Main screen: target/actual voltage, state, offset.
+//   Turn           -> target voltage in 0.5 V steps
+//   Short press    -> settings menu (turn = value, press = next item)
+//   End of menu    -> settings are saved to NVS
 //
-// NVS wird nur im Zustand AUS geschrieben: ein Flash-Write hält den
-// Cache beider Kerne an und würde die Regelschleife im Schnitt stören.
+// NVS is only written in state AUS (off): a flash write stalls the
+// cache of both cores and would disturb the control loop during a cut.
 //
-// Der Drehencoder wird per GPIO-Interrupt dekodiert (nicht über PCNT):
-// alle PCNT-Einheiten bleiben dem Schrittzähler vorbehalten.
+// The rotary encoder is decoded via GPIO interrupt (not via PCNT):
+// all PCNT units stay reserved for the step counter.
 // ============================================================
 #include "ui.h"
 #include "thc_config.h"
@@ -33,15 +33,15 @@ static uint32_t sBtnDownMs = 0;
 static bool     sSavePending = false;
 static uint32_t sDirtyMs = 0;
 
-// ---- Encoder (Quadratur-Zustandstabelle, 4 Flanken je Rastung) ----
+// ---- Encoder (quadrature state table, 4 edges per detent) ----
 static volatile int32_t sEncCount = 0;
 static volatile uint8_t sEncState = 0;
 static int32_t sEncLast = 0;
 
-static_assert(PIN_ENC_A >= 32 && PIN_ENC_B >= 32, "Encoder-Pins müssen >= 32 sein (GPIO.in1)");
+static_assert(PIN_ENC_A >= 32 && PIN_ENC_B >= 32, "Encoder pins must be >= 32 (GPIO.in1)");
 
 static void IRAM_ATTR encIsr() {
-  // Direkter Registerzugriff statt digitalRead() (schnell, kein Funktionsaufruf in der ISR)
+  // Direct register access instead of digitalRead() (fast, no function call in the ISR)
   uint32_t in = GPIO.in1.val;
   uint8_t s = (uint8_t)((((in >> (PIN_ENC_A - 32)) & 1) << 1) | ((in >> (PIN_ENC_B - 32)) & 1));
   static const int8_t tbl[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
@@ -50,18 +50,18 @@ static void IRAM_ATTR encIsr() {
 }
 
 static int encDelta() {
-  int32_t now = sEncCount / 4;   // 1 Rastung = 4 Flanken
+  int32_t now = sEncCount / 4;   // 1 detent = 4 edges
   int d = (int)(now - sEncLast);
   sEncLast = now;
   return d;
 }
 
-// ---- Menü ----
-// Das Menü bearbeitet eine Kopie (sEdit); übernommen wird erst am Menüende.
-// Geöffnet werden kann es nur, wenn der THC aus ist.
+// ---- Menu ----
+// The menu edits a copy (sEdit); it is only applied at the end of the menu.
+// It can only be opened while the THC is off.
 struct MenuItem { const char* name; const char* unit; float* val; float step; float lo; float hi; };
 static ThcSettings sEdit;
-static float sPierceF = 0;  // pierceDelayMs als float editierbar
+static float sPierceF = 0;  // pierceDelayMs, editable as float
 static bool  sLongDone = false;
 static MenuItem sMenu[] = {
   {"Totband",       "V",      &sEdit.deadbandVolts, 0.1f,  0.2f,  10.0f},
@@ -80,10 +80,10 @@ static MenuItem sMenu[] = {
   {"Ecke",          "%",      &sEdit.cornerPct,     5.0f,  0.0f,  100.0f},
 };
 static constexpr int MENU_N = sizeof(sMenu) / sizeof(sMenu[0]);
-static int  sMenuIdx = -1;   // -1 = Hauptbildschirm
+static int  sMenuIdx = -1;   // -1 = main screen
 
 bool begin() {
-  // Diagnose: Ruhepegel der Leitungen (Pull-ups -> beide 1) und Teilnehmer am Bus
+  // Diagnostics: idle level of the lines (pull-ups -> both 1) and devices on the bus
   pinMode(PIN_I2C_SDA, INPUT);
   pinMode(PIN_I2C_SCL, INPUT);
   delay(2);
@@ -93,8 +93,8 @@ bool begin() {
   uint8_t oledAddr = 0;
   Serial.printf("I2C-Bus 0 (Display): Ruhepegel SDA=%d SCL=%d, Teilnehmer:", sdaIdle, sclIdle);
   int found = 0;
-  // Liegt eine Leitung auf LOW, ist der Bus unbrauchbar: nicht scannen und das
-  // Display nicht ansprechen (die Bibliothek kann sonst hängen bleiben).
+  // If a line is stuck LOW, the bus is unusable: do not scan and do not
+  // talk to the display (otherwise the library can hang).
   for (uint8_t a = 0x08; a < 0x78 && sdaIdle && sclIdle; a++) {
     Wire.beginTransmission(a);
     if (Wire.endTransmission() == 0) {
@@ -160,8 +160,8 @@ static void drawMenu() {
 }
 
 static void applyKinematics() {
-  // Generator fährt mit Z-Eilgang (Durchreichen von FluidNC-Bewegungen);
-  // die THC-Korrekturen selbst sind durch "Vmax" im Regler begrenzt.
+  // The generator runs at Z rapid speed (passing through FluidNC moves);
+  // the THC corrections themselves are limited by "Vmax" in the controller.
   float v = gSettings.zRapid > gSettings.maxSpeed ? gSettings.zRapid : gSettings.maxSpeed;
   StepEngine::setKinematics(gSettings.stepsPerMm, v, gSettings.accel);
 }
@@ -170,7 +170,7 @@ bool menuOpen() { return sMenuIdx >= 0; }
 
 void settingsChanged() {
   applyKinematics();
-  sSavePending = true;  // gespeichert wird wie beim Menü erst bei THC aus
+  sSavePending = true;  // as with the menu, saving happens only once the THC is off
 }
 
 void loop() {
@@ -187,7 +187,7 @@ void loop() {
     }
   }
 
-  // ---- Taster: kurz = Menü (nur bei THC aus), lang (2 s) = Fehler quittieren ----
+  // ---- Button: short = menu (only with THC off), long (2 s) = acknowledge fault ----
   bool btn = !digitalRead(PIN_ENC_SW);
   bool thcOff = ThcController::state() == ThcState::PASSTHROUGH;
   if (btn && !sBtnPrev) { sBtnDownMs = millis(); sLongDone = false; }
@@ -207,7 +207,7 @@ void loop() {
       if (sMenuIdx >= MENU_N) {
         sMenuIdx = -1;
         sEdit.pierceDelayMs = (uint32_t)sPierceF;
-        sEdit.targetVolts = gSettings.targetVolts;   // Sollwert wird separat am Hauptbildschirm gestellt
+        sEdit.targetVolts = gSettings.targetVolts;   // target value is set separately on the main screen
         sEdit.clampAll();
         gSettings = sEdit;
         applyKinematics();
@@ -215,22 +215,22 @@ void loop() {
       }
     }
   }
-  // THC wird während des Menüs aktiv: Menü verwerfen (nichts übernehmen)
+  // THC becomes active while the menu is open: discard the menu (apply nothing)
   if (sMenuIdx >= 0 && !thcOff) sMenuIdx = -1;
   sBtnPrev = btn;
 
-  // Sollspannung 3 s nach letzter Änderung zum Speichern vormerken
+  // Mark the target voltage for saving 3 s after the last change
   if (sDirtyMs && millis() - sDirtyMs > 3000) {
     sDirtyMs = 0;
     sSavePending = true;
   }
-  // Speichern nur, wenn der THC aus ist (kein Flash-Write im Schnitt)
+  // Save only when the THC is off (no flash write during a cut)
   if (sSavePending && ThcController::state() == ThcState::PASSTHROUGH) {
     gSettings.save();
     sSavePending = false;
   }
 
-  // ---- Zeichnen ----
+  // ---- Drawing ----
   if (sOledOk && millis() - sLastDraw >= UI_REFRESH_MS) {
     sLastDraw = millis();
     if (sMenuIdx < 0) drawMain();

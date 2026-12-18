@@ -1,0 +1,21 @@
+Quantity,Manufacturer Part Number,Manufacturer,Digi-Key Part Number,Customer Reference,Notes
+2,CD74ACT157E,Texas Instruments,,U2,Multiplexer DIP-16 (1 spare)
+2,ISO1540DR,Texas Instruments,,U10,I2C isolator SOIC-8 - not ISO1541! (1 spare)
+2,LP2950ACZ-3.3G,onsemi,,U9,LDO 3.3 V TO-92 (1 spare)
+2,TSR 1-2450,Traco Power,,U1,Switching regulator 24 V to 5 V (1 spare)
+2,TMA 0505S,Traco Power,,U8,isolated DC/DC 5 V (1 spare)
+2,AQY212EH,Panasonic,,U7,PhotoMOS DIP-4 instead of TLP222A (1 spare)
+3,LTV-817,Lite-On,,U4 U5 U6,Optocoupler DIP-4 = PC817 - 2 pcs come from the kit (2 spares in total)
+2,MF-R050,Bourns,,F1,PTC 0.5 A radial (1 spare)
+14,1729128,Phoenix Contact,,X1 X2 X3 X4 X5 X7,MKDSN 1.5/2-5.08 - plug together 2 blocks for 4-pin and 3 blocks for 6-pin (2 spares)
+3,PPTC151LFBN-RC,Sullins,,J1 J2,Female header 1x15 - J3 stays empty (1 spare); cut J4 1x10 from the kit female header
+2,ED16DT,On Shore Technology,,U2 Fassung,IC socket DIP-16 (1 spare)
+2,302-S101,On Shore Technology,,J5,Boxed header 2x5 straight (1 spare)
+4,89110-0101,3M,,Kabel J5,IDC socket 10-pin (2 spares)
+5,3302/10 300SF,3M,MC10M-300-ND,Kabel J5,Ribbon cable 10-wire - quantity in feet (5 ft = 1.5 m)
+10,MFR-25FBF52-33R,YAGEO,,R10 R11,not in the kit (8 spares)
+10,MFR-25FBF52-180R,YAGEO,,R18,not in the kit (9 spares)
+3,EEU-FR1H470,Panasonic,,C1,47 uF 50 V - the kit only has 47 uF rated 16 V (2 spares)
+3,ECA-1EM220,Panasonic,,C2,22 uF 25 V - 5 V supply: brand-name part instead of kit capacitor (2 spares)
+3,EEU-FR1C101,Panasonic,,C4,100 uF 16 V - 5 V supply: brand-name part instead of kit capacitor (2 spares)
+1,1085,Adafruit,1528-1085-ND,J4 Modul,CAUTION does NOT fit J4: current version has 2x6 pins (VIN GND SCL SDA ADDR ALRT / A- A3 A2 A1 A0 A+). Use an HW-198 module (1x10) instead - see PARTS_LIST.md

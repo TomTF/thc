@@ -1,5 +1,5 @@
 #!/bin/sh
-# PC-Simulationstest der THC-Firmware. Braucht nur einen C++-Compiler (g++).
+# PC simulation test of the THC firmware. Needs only a C++ compiler (g++).
 cd "$(dirname "$0")" || exit 1
 g++ -std=c++17 -O1 -Wall -Wno-unused-function -Imock -I../include \
     test_main.cpp ../src/step_engine.cpp ../src/thc_controller.cpp -o thc_sim.exe || exit 1

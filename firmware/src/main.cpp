@@ -2,15 +2,15 @@
 // main.cpp — ESP32 Torch Height Controller
 // Hypertherm Powermax 45 SYNC  +  FluidNC (Corgi)
 //
-// Aufbau:
-//  - Core 1 (Task, hohe Priorität): 200-Hz-Regelschleife (ADS1115 auf
-//                   I2C-Bus 1, Zustandsmaschine), überwacht vom Task-Watchdog
-//  - Core 1 (loop): UI (OLED auf I2C-Bus 0), Serial, Übernahme von
-//                   Einstellungen aus dem WLAN
-//  - Core 0: WLAN-Stack und Net-Task (WebSocket für Kerf, net.cpp)
-//  - Timer-ISR 40 kHz: Schrittgenerator (step_engine.cpp)
-//  - Bei Reset/Neustart fällt GPIO4 ab: der Pulldown auf der Platine
-//    schaltet den Mux auf FluidNC zurück
+// Structure:
+//  - Core 1 (task, high priority): 200 Hz control loop (ADS1115 on
+//                   I2C bus 1, state machine), supervised by the task watchdog
+//  - Core 1 (loop): UI (OLED on I2C bus 0), serial, applying
+//                   settings from WiFi
+//  - Core 0: WiFi stack and net task (WebSocket for Kerf, net.cpp)
+//  - Timer ISR 40 kHz: step generator (step_engine.cpp)
+//  - On reset/restart GPIO4 drops: the pulldown on the board
+//    switches the mux back to FluidNC
 // ============================================================
 #include <Arduino.h>
 #include <esp_task_wdt.h>
@@ -31,8 +31,8 @@ static void controlTask(void*) {
   for (;;) {
     ThcController::loop200Hz();
     esp_task_wdt_reset();
-    // Zyklus überzogen: einen Tick abgeben und den Takt neu aufsetzen, damit
-    // loop() (UI, Serial, WLAN-Übernahme) auf Core 1 weiterlaufen kann.
+    // Cycle overran: yield one tick and restart the timing, so that
+    // loop() (UI, serial, WiFi settings) on core 1 can keep running.
     if ((TickType_t)(xTaskGetTickCount() - last) >= period) {
       vTaskDelay(1);
       last = xTaskGetTickCount();
@@ -54,13 +54,13 @@ void setup() {
   StepEngine::begin(gSettings.stepsPerMm, v, gSettings.accel);
   ThcController::begin();
 
-  // Task-Watchdog: hängt die Regelschleife > 1 s -> Neustart.
-  // Beim Reset fällt GPIO4 ab, der Pulldown schaltet
-  // den Mux auf FluidNC.
+  // Task watchdog: if the control loop hangs > 1 s -> restart.
+  // On reset GPIO4 drops, the pulldown switches
+  // the mux to FluidNC.
   if (esp_task_wdt_init(TASK_WDT_S, true) != ESP_OK) Serial.println(F("FEHLER: Task-Watchdog-Init"));
 
-  // Regelschleife auf Core 1, mit dem Schritt-Timer (in setup() auf Core 1
-  // angelegt). Core 0 gehört dem WLAN; dessen Last stört die Regelung so nicht.
+  // Control loop on core 1, together with the step timer (created in setup() on
+  // core 1). Core 0 belongs to WiFi; that way its load does not disturb control.
   xTaskCreatePinnedToCore(controlTask, "thc_ctrl", 8192, nullptr,
                           configMAX_PRIORITIES - 2, nullptr, 1);
 
@@ -89,7 +89,7 @@ void loop() {
   Net::service();
   readSerial();
 
-  // Status alle 500 ms auf Serial (für Inbetriebnahme/Logging)
+  // Status every 500 ms on serial (for commissioning/logging)
   static uint32_t t = 0;
   if (millis() - t > 500) {
     t = millis();

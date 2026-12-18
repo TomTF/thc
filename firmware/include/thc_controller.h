@@ -1,42 +1,42 @@
 // ============================================================
-// thc_controller.h — Zustandsmaschine und Höhenregelung
+// thc_controller.h — state machine and height control
 // ============================================================
 #pragma once
 #include <Arduino.h>
 
 enum class ThcState : uint8_t {
-  PASSTHROUGH,   // THC aus, FluidNC steuert Z direkt (Mux = A)
-  WAIT_ARC,      // Enable gesetzt, warte auf Arc-OK
-  PIERCE_DELAY,  // Arc-OK da, warte Durchstech-/Stabilisierungszeit
-  ACTIVE,        // Höhenregelung läuft (Mux = B)
-  HOLD,          // Mux = B, Bogen brennt, Korrektur eingefroren (siehe HoldReason)
-  RETRACT        // Bogen aus: Offset abbauen, dann Übergabe an FluidNC
+  PASSTHROUGH,   // THC off, FluidNC drives Z directly (mux = A)
+  WAIT_ARC,      // enable set, waiting for Arc-OK
+  PIERCE_DELAY,  // Arc-OK present, waiting for pierce/settling time
+  ACTIVE,        // height control running (mux = B)
+  HOLD,          // mux = B, arc burning, correction frozen (see HoldReason)
+  RETRACT        // arc off: unwind offset, then hand over to FluidNC
 };
 
 enum class HoldReason : uint8_t {
   NONE,
-  ENABLE_OFF,    // M63 im Schnitt: Höhe einfrieren, NICHT zurückfahren
-  DIVE,          // Anti-Dive (dV/dt)
-  CORNER,        // Corner-Lock (XY-Geschwindigkeit eingebrochen)
-  VOLTAGE,       // Spannung unplausibel
-  ADC            // ADS1115 antwortet nicht
+  ENABLE_OFF,    // M63 during the cut: freeze height, do NOT move back
+  DIVE,          // anti-dive (dV/dt)
+  CORNER,        // corner lock (XY speed dropped)
+  VOLTAGE,       // voltage implausible
+  ADC            // ADS1115 does not respond
 };
 
 namespace ThcController {
 
 void begin();
-void loop200Hz();                 // alle 5 ms aufrufen
+void loop200Hz();                 // call every 5 ms
 
 ThcState state();
 HoldReason holdReason();
-const char* stateName();          // inkl. Hold-Grund, z. B. "HOLD EN"
-float offsetMm();                 // aktuelle THC-Auslenkung [mm]
-float xySpeed();                  // gemessene XY-Geschwindigkeit [mm/s] (0 ohne Abgriff)
-bool  enableInput();              // entprellter Enable-Eingang
-bool  arcOkInput();               // entprellter Arc-OK-Eingang
-bool  muxFault();                 // Mux-Fehler (verriegelt bis ackFault() oder Neustart)
-float lostMm();                   // bei Fehler verworfene Korrektur [mm] (Z neu referenzieren!)
-void  ackFault();                 // Fehler quittieren (Bediener, Taster 2 s)
-uint32_t ambiguousSwitches();     // Umschaltungen mit Schritt im Umschaltmoment
+const char* stateName();          // incl. hold reason, e.g. "HOLD EN"
+float offsetMm();                 // current THC offset [mm]
+float xySpeed();                  // measured XY speed [mm/s] (0 without tap)
+bool  enableInput();              // debounced enable input
+bool  arcOkInput();               // debounced Arc-OK input
+bool  muxFault();                 // mux fault (latched until ackFault() or restart)
+float lostMm();                   // correction discarded on fault [mm] (re-reference Z!)
+void  ackFault();                 // acknowledge fault (operator, button 2 s)
+uint32_t ambiguousSwitches();     // switchovers with a step at the moment of switching
 
 }  // namespace ThcController

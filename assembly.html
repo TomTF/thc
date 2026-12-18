@@ -1,0 +1,468 @@
+<html lang="en">
+<title>THC assembly guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: workbench — on the left the board on the soldering mat (stays in place), on the right the current step with its parts list */
+:root{
+  --gnd:#3a3f44; --wire-edge:#5b625e; --sw-shroud:#d6dbd8; --sw-cavity:#b9c0bc; --sw-mod:#e8ecea;
+  --bg:#eef1ef; --surface:#ffffff; --fg:#17201b; --muted:#5a6760; --line:#d3dad6;
+  --accent:#c98a00; --accent-soft:#fff3d1; --ok:#1f8a4c; --warn:#b4231b;
+  --mat:#1c232b; --mat-line:#2a333d;
+  --f-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111614; --surface:#18201c; --fg:#e4ebe7; --muted:#97a49d; --line:#2b3530;
+  --accent:#f0b429; --accent-soft:#3a2f12; --ok:#4cc483; --warn:#ff6b61; color-scheme:dark;
+  --gnd:#c9cfcc; --wire-edge:#8d9590; --sw-shroud:#2c3531; --sw-cavity:#1d2420; --sw-mod:#222b27}}
+:root[data-theme="dark"]{
+  --bg:#111614; --surface:#18201c; --fg:#e4ebe7; --muted:#97a49d; --line:#2b3530;
+  --accent:#f0b429; --accent-soft:#3a2f12; --ok:#4cc483; --warn:#ff6b61; color-scheme:dark;
+  --gnd:#c9cfcc; --wire-edge:#8d9590; --sw-shroud:#2c3531; --sw-cavity:#1d2420; --sw-mod:#222b27}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1500px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:16px}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.2vw,36px);line-height:1.1;margin:0;letter-spacing:.01em;text-wrap:balance}
+.lead{margin:4px 0 0;color:var(--muted);max-width:68ch}
+.progress{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+.bar{width:160px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.boardcol{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (max-width:980px){.boardcol{position:static}}
+.mat{background:var(--mat);border-radius:10px;padding:10px;box-shadow:inset 0 0 0 1px var(--mat-line)}
+.mat svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.boardbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:var(--fg)}
+.sel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-height:64px}
+.sel b{font-family:var(--f-mono)}
+.sel .sv{color:var(--muted)}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.steps button{font:600 14px/1 var(--f-mono);min-width:38px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;position:relative}
+.steps button[aria-current="step"]{background:var(--accent);border-color:var(--accent);color:#1a1300}
+.steps button.done::after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.steps button:focus-visible,.nav button:focus-visible,.row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.eyebrow{font:600 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h2{font-family:var(--f-display);font-weight:700;font-size:26px;line-height:1.15;margin:6px 0 10px;text-wrap:balance}
+ul.tips{margin:0 0 14px;padding-left:18px;display:grid;gap:4px}
+ul.tips li::marker{color:var(--accent)}
+.rows{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:22px 58px minmax(0,1fr);gap:4px 10px;align-items:start;padding:9px 10px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+.row:hover{background:var(--accent-soft)}
+.row.cur{border-color:var(--accent);background:var(--accent-soft)}
+.row input{margin:3px 0 0;width:17px;height:17px;accent-color:var(--ok);cursor:pointer}
+.row .ref{font:700 14px/1.4 var(--f-mono)}
+.row .val{font-weight:600}
+.row .hint{grid-column:2/4;color:var(--muted);font-size:14px}
+.row.checked .ref,.row.checked .val{text-decoration:line-through;text-decoration-color:var(--ok)}
+.row .rb{grid-column:2/4;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--muted)}
+.tbl{overflow-x:auto;margin:6px 0 16px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+td:first-child{white-space:nowrap}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font:600 12px/1.2 var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+td.refs{font-family:var(--f-mono);font-size:12.5px}
+.names{font-size:12.5px;color:var(--muted)}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.nav button{font:600 14px/1 var(--f-body);padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.nav button:disabled{opacity:.4;cursor:default}
+.note{margin-top:14px;font-size:13px;color:var(--muted)}
+.wire{margin:4px 0 16px}
+.wscroll{overflow-x:auto}
+.wscroll svg{display:block;width:100%;min-width:420px;height:auto}
+.wire figcaption{font-size:13px;color:var(--muted);margin-top:6px}
+.wt{font:700 14px var(--f-display);fill:var(--fg)}
+.ws{font:500 12px var(--f-body);fill:var(--muted)}
+.wn{font:700 10px var(--f-mono);fill:#1a1300}
+.wn2{font:700 12px var(--f-mono);fill:var(--fg)}
+.wc{font:600 12px var(--f-body);fill:var(--fg)}
+.wp{font:700 12px var(--f-mono);fill:var(--fg)}
+svg text{font-family:var(--f-body)}
+.part{cursor:pointer}
+@keyframes pulse{0%,100%{stroke-opacity:1}50%{stroke-opacity:.35}}
+.selring{animation:pulse 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.selring{animation:none}.bar i{transition:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>THC assembly guide</h1>
+      <p class="lead">Board Rev A, top view: terminals for the Corgi and the Z driver on the left, 24 V supply at the top, plasma side on the right. Step by step from the low parts to the tall ones. Square pad = pin 1 or plus.</p>
+    </div>
+    <div class="progress"><span id="progtxt">0 of 0 done</span><span class="bar"><i id="progbar"></i></span></div>
+  </header>
+
+  <div class="grid">
+    <div class="boardcol">
+      <div class="mat"><svg id="board" viewBox="-3 -3 156 106" role="img" aria-label="Board view with parts"></svg></div>
+      <div class="boardbar">
+        <div class="legend">
+          <span><i class="sw" style="background:#ffd23f"></i>this step</span>
+          <span><i class="sw" style="background:#2b8a57"></i>already fitted</span>
+          <span><i class="sw" style="background:transparent;border:1px dashed #9aa6a0"></i>comes later</span>
+        </div>
+        <div class="legend"><label class="tog"><input type="checkbox" id="labels" checked> Labels</label><label class="tog"><input type="checkbox" id="showall"> show fully assembled</label></div>
+      </div>
+      <div class="sel" id="selbox" aria-live="polite"><span class="sv">Tap a part to see its value and orientation.</span></div>
+    </div>
+
+    <div>
+      <nav class="steps" id="steps" aria-label="Assembly steps"></nav>
+      <section class="card" id="stepcard"></section>
+    </div>
+  </div>
+</div>
+
+<script>
+const D = {"board": {"w": 150.0, "h": 100.0, "slots": [[96.4, 68.8, 97.6, 75.2]], "iso": [[96.8, 99.5], [96.8, 62.0], [149.5, 62.0]]}, "parts": {"U5": {"ref": "U5", "val": "PC817", "fp": "DIP-4_W7.62mm_Socket", "x": 131.0, "y": 37.5, "rot": 180.0, "bx": 121.815, "by": 33.335, "bw": 10.75, "bh": 5.79, "pads": [{"n": "1", "x": 131.0, "y": 37.5, "w": 1.6, "h": 1.6, "sq": true, "smd": false, "net": "/ARC_B"}, {"n": "2", "x": 131.0, "y": 34.96, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ARC_MID"}, {"n": "3", "x": 123.38, "y": 34.96, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}, {"n": "4", "x": 123.38, "y": 37.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ARC_IN"}], "type": "dip", "hint": "Solder in directly (no socket). Dot or notch = pin 1, goes into the square pad at the bottom right.", "n": 4}, "H1": {"ref": "H1", "val": "M3", "fp": "MountingHole_3.2mm_M3", "x": 4.0, "y": 4.0, "rot": 0.0, "bx": 0.508, "by": 0.502, "bw": 6.987, "bh": 6.995, "pads": [{"n": "", "x": 4.0, "y": 4.0, "w": 3.2, "h": 3.2, "sq": false, "smd": false, "net": ""}], "type": "hole", "hint": "M3 standoff, metal or nylon."}, "D3": {"ref": "D3", "val": "grün PWR", "fp": "LED_D3.0mm", "x": 109.5, "y": 24.0, "rot": 180.0, "bx": 105.765, "by": 21.745, "bw": 4.93, "bh": 4.51, "pads": [{"n": "1", "x": 109.5, "y": 24.0, "w": 1.8, "h": 1.8, "sq": true, "smd": false, "net": "GND"}, {"n": "2", "x": 106.96, "y": 24.0, "w": 1.8, "h": 1.8, "sq": false, "smd": false, "net": "/LED_PWR"}], "type": "led", "hint": "Polarised! Short leg and flat side of the body (cathode) into the square pad, i.e. to the right. The long leg (anode) goes into the round pad.", "col": "#3dbb6b"}, "C10": {"ref": "C10", "val": "100n", "fp": "C_Disc_D5.0mm_W2.5mm_P5.00mm", "x": 87.5, "y": 91.5, "rot": 90.0, "bx": 85.955, "by": 85.405, "bw": 3.09, "bh": 7.19, "pads": [{"n": "1", "x": 87.5, "y": 91.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+5V"}, {"n": "2", "x": 87.5, "y": 86.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "cer", "hint": "No polarity. Marking on the capacitor: “104”."}, "R10": {"ref": "R10", "val": "33", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 26.5, "y": 45.62, "rot": 180.0, "bx": 15.245, "by": 44.075, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 26.5, "y": 45.62, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ZSTEP_Y"}, {"n": "2", "x": 16.34, "y": 45.62, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ZSTEP_OUT"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "33 Ω", "b5": ["orange", "orange", "black", "gold", "brown"], "b4": ["orange", "orange", "black", "gold"]}, "X2": {"ref": "X2", "val": "Corgi STEP", "fp": "TerminalBlock_Phoenix_MKDS-1,5-6-5.08_1x06_P5.08mm_Horizontal", "x": 5.0, "y": 11.0, "rot": -90.0, "bx": -0.145, "by": 7.915, "bw": 10.9, "bh": 31.57, "pads": [{"n": "1", "x": 5.0, "y": 11.0, "w": 2.6, "h": 2.6, "sq": true, "smd": false, "net": "ZSTEP_IN"}, {"n": "2", "x": 5.0, "y": 16.08, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "ZDIR_IN"}, {"n": "3", "x": 5.0, "y": 21.16, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "/XSTEP_IN"}, {"n": "4", "x": 5.0, "y": 26.24, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "/YSTEP_IN"}, {"n": "5", "x": 5.0, "y": 31.32, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "GND"}, {"n": "6", "x": 5.0, "y": 36.4, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "GND"}], "type": "term", "hint": "Wire openings face the left board edge, screws up. Slide it together from 2-pole blocks (dovetail), then solder it in as one block.", "side": "left"}, "X7": {"ref": "X7", "val": "Bogenspannung 50:1", "fp": "TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal", "x": 145.0, "y": 76.0, "rot": 90.0, "bx": 139.245, "by": 67.825, "bw": 10.9, "bh": 11.26, "pads": [{"n": "1", "x": 145.0, "y": 76.0, "w": 2.6, "h": 2.6, "sq": true, "smd": false, "net": "/ARC_P"}, {"n": "2", "x": 145.0, "y": 70.92, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "GND_ISO"}], "type": "term", "hint": "Wire openings face the right board edge, screws up. ", "side": "right"}, "X5": {"ref": "X5", "val": "Plasma CPC", "fp": "TerminalBlock_Phoenix_MKDS-1,5-4-5.08_1x04_P5.08mm_Horizontal", "x": 145.0, "y": 52.0, "rot": 90.0, "bx": 139.245, "by": 33.675, "bw": 10.9, "bh": 21.41, "pads": [{"n": "1", "x": 145.0, "y": 52.0, "w": 2.6, "h": 2.6, "sq": true, "smd": false, "net": "/TORCH_A"}, {"n": "2", "x": 145.0, "y": 46.92, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "/TORCH_B"}, {"n": "3", "x": 145.0, "y": 41.84, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "/ARC_A"}, {"n": "4", "x": 145.0, "y": 36.76, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "/ARC_B"}], "type": "term", "hint": "Wire openings face the right board edge, screws up. Slide it together from 2-pole blocks (dovetail), then solder it in as one block.", "side": "right"}, "R24": {"ref": "R24", "val": "100k 1%", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 131.66, "y": 77.5, "rot": 180.0, "bx": 120.405, "by": 75.955, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 131.66, "y": 77.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ARC_P"}, {"n": "2", "x": 121.5, "y": 77.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ARC_MEAS"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "100 kΩ", "b5": ["brown", "black", "black", "orange", "brown"], "b4": ["brown", "black", "yellow", "gold"]}, "D1": {"ref": "D1", "val": "1N5819", "fp": "D_DO-41_SOD81_P10.16mm_Horizontal", "x": 126.0, "y": 4.0, "rot": 180.0, "bx": 114.445, "by": 2.355, "bw": 12.95, "bh": 3.29, "pads": [{"n": "1", "x": 126.0, "y": 4.0, "w": 2.2, "h": 2.2, "sq": true, "smd": false, "net": "+24V"}, {"n": "2", "x": 115.84, "y": 4.0, "w": 2.2, "h": 2.2, "sq": false, "smd": false, "net": "/+24V_F"}], "type": "diode", "hint": "Polarised! The silver ring (cathode) points to the right, towards the square pad."}, "R9": {"ref": "R9", "val": "20k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 31.0, "y": 26.24, "rot": 0.0, "bx": 29.905, "by": 24.695, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 31.0, "y": 26.24, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "YSTEP_3V"}, {"n": "2", "x": 41.16, "y": 26.24, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "20 kΩ", "b5": ["red", "black", "black", "red", "brown"], "b4": ["red", "black", "orange", "gold"]}, "R4": {"ref": "R4", "val": "10k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 18.0, "y": 16.08, "rot": 0.0, "bx": 16.905, "by": 14.535, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 18.0, "y": 16.08, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZDIR_IN"}, {"n": "2", "x": 28.16, "y": 16.08, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZDIR_3V"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "10 kΩ", "b5": ["brown", "black", "black", "red", "brown"], "b4": ["brown", "black", "orange", "gold"]}, "R33": {"ref": "R33", "val": "10k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 67.5, "y": 88.0, "rot": 90.0, "bx": 65.955, "by": 76.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 67.5, "y": 88.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+3V3"}, {"n": "2", "x": 67.5, "y": 77.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ENC_B"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "10 kΩ", "b5": ["brown", "black", "black", "red", "brown"], "b4": ["brown", "black", "orange", "gold"]}, "R15": {"ref": "R15", "val": "47k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 53.5, "y": 53.0, "rot": 90.0, "bx": 51.955, "by": 41.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 53.5, "y": 53.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZSTEP_ESP"}, {"n": "2", "x": 53.5, "y": 42.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "47 kΩ", "b5": ["yellow", "violet", "black", "red", "brown"], "b4": ["yellow", "violet", "orange", "gold"]}, "J4": {"ref": "J4", "val": "ADS1115-Modul", "fp": "PinSocket_1x10_P2.54mm_Vertical", "x": 113.0, "y": 97.0, "rot": 90.0, "bx": 111.185, "by": 95.185, "bw": 26.49, "bh": 3.63, "pads": [{"n": "1", "x": 113.0, "y": 97.0, "w": 1.7, "h": 1.7, "sq": true, "smd": false, "net": "3V3_ISO"}, {"n": "2", "x": 115.54, "y": 97.0, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "GND_ISO"}, {"n": "3", "x": 118.08, "y": 97.0, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "/SCL_ISO"}, {"n": "4", "x": 120.62, "y": 97.0, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "/SDA_ISO"}, {"n": "5", "x": 123.16, "y": 97.0, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "GND_ISO"}, {"n": "6", "x": 125.7, "y": 97.0, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J4-Pin_6-Pad6)"}, {"n": "7", "x": 128.24, "y": 97.0, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "/ARC_MEAS"}, {"n": "8", "x": 130.78, "y": 97.0, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "GND_ISO"}, {"n": "9", "x": 133.32, "y": 97.0, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "GND_ISO"}, {"n": "10", "x": 135.86, "y": 97.0, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "GND_ISO"}], "type": "sock", "hint": "Socket strip 1×10. Plug it onto the pins of the ADS1115 module to align it, then solder. The strip has no polarity."}, "U1": {"ref": "U1", "val": "TSR 1-2450", "fp": "Converter_DCDC_TRACO_TSR-1_THT", "x": 124.5, "y": 15.0, "rot": 180.0, "bx": 115.805, "by": 12.705, "bw": 12.29, "bh": 8.19, "pads": [{"n": "1", "x": 124.5, "y": 15.0, "w": 1.5, "h": 2.5, "sq": true, "smd": false, "net": "+24V"}, {"n": "2", "x": 121.96, "y": 15.0, "w": 1.5, "h": 2.5, "sq": false, "smd": false, "net": "GND"}, {"n": "3", "x": 119.42, "y": 15.0, "w": 1.5, "h": 2.5, "sq": false, "smd": false, "net": "+5V"}], "type": "dcdc", "hint": "Pin 1 (Vin, marked on the case) into the square pad on the right. The case then stands over the outline in the silkscreen and sticks out downwards past the pins."}, "R13": {"ref": "R13", "val": "10k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 43.0, "y": 53.0, "rot": 90.0, "bx": 41.455, "by": 41.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 43.0, "y": 53.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/SEL"}, {"n": "2", "x": 43.0, "y": 42.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "10 kΩ", "b5": ["brown", "black", "black", "red", "brown"], "b4": ["brown", "black", "orange", "gold"]}, "C9": {"ref": "C9", "val": "10n C0G", "fp": "C_Disc_D5.0mm_W2.5mm_P5.00mm", "x": 121.5, "y": 68.5, "rot": 0.0, "bx": 120.405, "by": 66.955, "bw": 7.19, "bh": 3.09, "pads": [{"n": "1", "x": 121.5, "y": 68.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ARC_MEAS"}, {"n": "2", "x": 126.5, "y": 68.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND_ISO"}], "type": "cer", "hint": "No polarity. Marking on the capacitor: “103”."}, "X3": {"ref": "X3", "val": "Corgi Steuerung", "fp": "TerminalBlock_Phoenix_MKDS-1,5-6-5.08_1x06_P5.08mm_Horizontal", "x": 5.0, "y": 64.0, "rot": -90.0, "bx": -0.145, "by": 60.915, "bw": 10.9, "bh": 31.57, "pads": [{"n": "1", "x": 5.0, "y": 64.0, "w": 2.6, "h": 2.6, "sq": true, "smd": false, "net": "/EN_P"}, {"n": "2", "x": 5.0, "y": 69.08, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "/EN_N"}, {"n": "3", "x": 5.0, "y": 74.16, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "/TORCH_P"}, {"n": "4", "x": 5.0, "y": 79.24, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "/TORCH_N"}, {"n": "5", "x": 5.0, "y": 84.32, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "/ARCOK_C"}, {"n": "6", "x": 5.0, "y": 89.4, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "/ARCOK_E"}], "type": "term", "hint": "Wire openings face the left board edge, screws up. Slide it together from 2-pole blocks (dovetail), then solder it in as one block.", "side": "left"}, "R3": {"ref": "R3", "val": "20k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 31.0, "y": 11.0, "rot": 0.0, "bx": 29.905, "by": 9.455, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 31.0, "y": 11.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZSTEP_3V"}, {"n": "2", "x": 41.16, "y": 11.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "20 kΩ", "b5": ["red", "black", "black", "red", "brown"], "b4": ["red", "black", "orange", "gold"]}, "U8": {"ref": "U8", "val": "TMA 0505S", "fp": "Converter_DCDC_TRACO_TMA-05xxS_12xxS_Single_THT", "x": 91.72, "y": 90.0, "rot": 90.0, "bx": 89.325, "by": 88.525, "bw": 20.09, "bh": 6.7, "pads": [{"n": "1", "x": 91.72, "y": 90.0, "w": 1.5, "h": 1.5, "sq": true, "smd": false, "net": "+5V"}, {"n": "2", "x": 94.26, "y": 90.0, "w": 1.5, "h": 1.5, "sq": false, "smd": false, "net": "GND"}, {"n": "4", "x": 99.34, "y": 90.0, "w": 1.5, "h": 1.5, "sq": false, "smd": false, "net": "GND_ISO"}, {"n": "6", "x": 104.42, "y": 90.0, "w": 1.5, "h": 1.5, "sq": false, "smd": false, "net": "5V_ISO"}], "type": "dcdc", "hint": "Pin 1 (+Vin, dot on the case) into the square pad on the left. The case stands over the outline and sticks out downwards. The TMA has no pin 5, the gap is normal."}, "C11": {"ref": "C11", "val": "10µ/16V", "fp": "CP_Radial_D5.0mm_P2.00mm", "x": 114.0, "y": 71.5, "rot": 0.0, "bx": 112.208, "by": 68.708, "bw": 5.587, "bh": 5.585, "pads": [{"n": "1", "x": 114.0, "y": 71.5, "w": 1.6, "h": 1.6, "sq": true, "smd": false, "net": "5V_ISO"}, {"n": "2", "x": 116.0, "y": 71.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND_ISO"}], "type": "elko", "hint": "Polarised! Long leg (+) into the square pad, i.e. to the left. The light stripe with “−” on the can points to the right.", "d": 5.0}, "R14": {"ref": "R14", "val": "1k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 50.0, "y": 53.0, "rot": 90.0, "bx": 48.455, "by": 41.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 50.0, "y": 53.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/SEL"}, {"n": "2", "x": 50.0, "y": 42.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "MUX_RB"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "1 kΩ", "b5": ["brown", "black", "black", "brown", "brown"], "b4": ["brown", "black", "red", "gold"]}, "U10": {"ref": "U10", "val": "ISO1540", "fp": "SOIC-8_3.9x4.9mm_P1.27mm", "x": 97.0, "y": 72.0, "rot": 180.0, "bx": 93.255, "by": 69.255, "bw": 7.49, "bh": 5.49, "pads": [{"n": "1", "x": 99.475, "y": 73.905, "w": 1.95, "h": 0.6, "sq": true, "smd": true, "net": "3V3_ISO"}, {"n": "2", "x": 99.475, "y": 72.635, "w": 1.95, "h": 0.6, "sq": true, "smd": true, "net": "/SDA_ISO"}, {"n": "3", "x": 99.475, "y": 71.365, "w": 1.95, "h": 0.6, "sq": true, "smd": true, "net": "/SCL_ISO"}, {"n": "4", "x": 99.475, "y": 70.095, "w": 1.95, "h": 0.6, "sq": true, "smd": true, "net": "GND_ISO"}, {"n": "5", "x": 94.525, "y": 70.095, "w": 1.95, "h": 0.6, "sq": true, "smd": true, "net": "GND"}, {"n": "6", "x": 94.525, "y": 71.365, "w": 1.95, "h": 0.6, "sq": true, "smd": true, "net": "SCL1"}, {"n": "7", "x": 94.525, "y": 72.635, "w": 1.95, "h": 0.6, "sq": true, "smd": true, "net": "SDA1"}, {"n": "8", "x": 94.525, "y": 73.905, "w": 1.95, "h": 0.6, "sq": true, "smd": true, "net": "+3V3"}], "type": "soic", "hint": "SMD on the top side, solder it first. Dot or bevelled edge (pin 1) towards the bottom right. The chip sits over the milled slot, that is intended."}, "R26": {"ref": "R26", "val": "4k7", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 107.0, "y": 79.0, "rot": 90.0, "bx": 105.455, "by": 67.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 107.0, "y": 79.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "3V3_ISO"}, {"n": "2", "x": 107.0, "y": 68.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/SDA_ISO"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "4.7 kΩ", "b5": ["yellow", "violet", "black", "brown", "brown"], "b4": ["yellow", "violet", "red", "gold"]}, "U6": {"ref": "U6", "val": "PC817", "fp": "DIP-4_W7.62mm_Socket", "x": 31.0, "y": 89.4, "rot": 180.0, "bx": 21.815, "by": 85.235, "bw": 10.75, "bh": 5.79, "pads": [{"n": "1", "x": 31.0, "y": 89.4, "w": 1.6, "h": 1.6, "sq": true, "smd": false, "net": "/ARC_MID"}, {"n": "2", "x": 31.0, "y": 86.86, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}, {"n": "3", "x": 23.38, "y": 86.86, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ARCOK_E"}, {"n": "4", "x": 23.38, "y": 89.4, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ARCOK_C"}], "type": "dip", "hint": "Solder in directly (no socket). Dot or notch = pin 1, goes into the square pad at the bottom right.", "n": 4}, "R1": {"ref": "R1", "val": "1k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 93.5, "y": 24.0, "rot": 0.0, "bx": 92.405, "by": 22.455, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 93.5, "y": 24.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+5V"}, {"n": "2", "x": 103.66, "y": 24.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/LED_PWR"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "1 kΩ", "b5": ["brown", "black", "black", "brown", "brown"], "b4": ["brown", "black", "red", "gold"]}, "R8": {"ref": "R8", "val": "10k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 18.0, "y": 26.24, "rot": 0.0, "bx": 16.905, "by": 24.695, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 18.0, "y": 26.24, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/YSTEP_IN"}, {"n": "2", "x": 28.16, "y": 26.24, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "YSTEP_3V"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "10 kΩ", "b5": ["brown", "black", "black", "red", "brown"], "b4": ["brown", "black", "orange", "gold"]}, "R18": {"ref": "R18", "val": "180", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 117.5, "y": 42.0, "rot": 0.0, "bx": 116.405, "by": 40.455, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 117.5, "y": 42.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+5V"}, {"n": "2", "x": 127.66, "y": 42.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ARC_A"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "180 Ω", "b5": ["brown", "grey", "black", "black", "brown"], "b4": ["brown", "grey", "brown", "gold"]}, "C13": {"ref": "C13", "val": "100n", "fp": "C_Disc_D5.0mm_W2.5mm_P5.00mm", "x": 99.8, "y": 65.2, "rot": 0.0, "bx": 98.705, "by": 63.655, "bw": 7.19, "bh": 3.09, "pads": [{"n": "1", "x": 99.8, "y": 65.2, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "3V3_ISO"}, {"n": "2", "x": 104.8, "y": 65.2, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND_ISO"}], "type": "cer", "hint": "No polarity. Marking on the capacitor: “104”."}, "J1": {"ref": "J1", "val": "ESP32 links (EN…VIN)", "fp": "PinSocket_1x15_P2.54mm_Vertical", "x": 87.0, "y": 44.0, "rot": 180.0, "bx": 85.185, "by": 6.625, "bw": 3.63, "bh": 39.19, "pads": [{"n": "1", "x": 87.0, "y": 44.0, "w": 1.7, "h": 1.7, "sq": true, "smd": false, "net": "unconnected-(J1-Pin_1-Pad1)"}, {"n": "2", "x": 87.0, "y": 41.46, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ZSTEP_3V"}, {"n": "3", "x": 87.0, "y": 38.92, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ZDIR_3V"}, {"n": "4", "x": 87.0, "y": 36.38, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "XSTEP_3V"}, {"n": "5", "x": 87.0, "y": 33.84, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "YSTEP_3V"}, {"n": "6", "x": 87.0, "y": 31.3, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ENC_A"}, {"n": "7", "x": 87.0, "y": 28.76, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ENC_B"}, {"n": "8", "x": 87.0, "y": 26.22, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ENC_SW"}, {"n": "9", "x": 87.0, "y": 23.68, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "EN_IN"}, {"n": "10", "x": 87.0, "y": 21.14, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ARC_IN"}, {"n": "11", "x": 87.0, "y": 18.6, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J1-Pin_11-Pad11)"}, {"n": "12", "x": 87.0, "y": 16.06, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J1-Pin_12-Pad12)"}, {"n": "13", "x": 87.0, "y": 13.52, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "MUX_RB"}, {"n": "14", "x": 87.0, "y": 10.98, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "GND"}, {"n": "15", "x": 87.0, "y": 8.44, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "+5V"}], "type": "sock", "hint": "Socket strip 1×15. Tip: plug both strips onto the ESP32 board and solder them in together, then they sit parallel."}, "J5": {"ref": "J5", "val": "OLED/Encoder", "fp": "IDC-Header_2x05_P2.54mm_Vertical", "x": 54.0, "y": 82.0, "rot": 0.0, "bx": 50.275, "by": 76.355, "bw": 9.99, "bh": 21.45, "pads": [{"n": "1", "x": 54.0, "y": 82.0, "w": 1.7, "h": 1.7, "sq": true, "smd": false, "net": "+3V3"}, {"n": "2", "x": 56.54, "y": 82.0, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "GND"}, {"n": "3", "x": 54.0, "y": 84.54, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SDA0"}, {"n": "4", "x": 56.54, "y": 84.54, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SCL0"}, {"n": "5", "x": 54.0, "y": 87.08, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ENC_A"}, {"n": "6", "x": 56.54, "y": 87.08, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ENC_B"}, {"n": "7", "x": 54.0, "y": 89.62, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ENC_SW"}, {"n": "8", "x": 56.54, "y": 89.62, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "GND"}, {"n": "9", "x": 54.0, "y": 92.16, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "+3V3"}, {"n": "10", "x": 56.54, "y": 92.16, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "GND"}], "type": "idc", "hint": "Boxed header 2×5: the cut-out in the shroud (key slot) faces left. Pin 1 is top left (triangle in the silkscreen)."}, "U7": {"ref": "U7", "val": "TLP222A / AQY212EH", "fp": "DIP-4_W7.62mm_Socket", "x": 120.0, "y": 47.0, "rot": 0.0, "bx": 118.435, "by": 45.375, "bw": 10.75, "bh": 5.79, "pads": [{"n": "1", "x": 120.0, "y": 47.0, "w": 1.6, "h": 1.6, "sq": true, "smd": false, "net": "/TORCH_LED"}, {"n": "2", "x": 120.0, "y": 49.54, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/TORCH_N"}, {"n": "3", "x": 127.62, "y": 49.54, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/TORCH_A"}, {"n": "4", "x": 127.62, "y": 47.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/TORCH_B"}], "type": "dip", "hint": "Solder in directly (no socket). Dot or notch = pin 1, goes into the square pad at the top left.", "n": 4}, "X4": {"ref": "X4", "val": "Z-Treiber", "fp": "TerminalBlock_Phoenix_MKDS-1,5-4-5.08_1x04_P5.08mm_Horizontal", "x": 5.0, "y": 42.5, "rot": -90.0, "bx": -0.145, "by": 39.415, "bw": 10.9, "bh": 21.41, "pads": [{"n": "1", "x": 5.0, "y": 42.5, "w": 2.6, "h": 2.6, "sq": true, "smd": false, "net": "/ZSTEP_OUT"}, {"n": "2", "x": 5.0, "y": 47.58, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "/ZDIR_OUT"}, {"n": "3", "x": 5.0, "y": 52.66, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "GND"}, {"n": "4", "x": 5.0, "y": 57.74, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "+5V"}], "type": "term", "hint": "Wire openings face the left board edge, screws up. Slide it together from 2-pole blocks (dovetail), then solder it in as one block.", "side": "left"}, "R27": {"ref": "R27", "val": "4k7", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 110.5, "y": 79.0, "rot": 90.0, "bx": 108.955, "by": 67.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 110.5, "y": 79.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "3V3_ISO"}, {"n": "2", "x": 110.5, "y": 68.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/SCL_ISO"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "4.7 kΩ", "b5": ["yellow", "violet", "black", "brown", "brown"], "b4": ["yellow", "violet", "red", "gold"]}, "C2": {"ref": "C2", "val": "22µ/25V", "fp": "CP_Radial_D6.3mm_P2.50mm", "x": 109.5, "y": 16.0, "rot": 0.0, "bx": 107.307, "by": 12.553, "bw": 6.888, "bh": 6.895, "pads": [{"n": "1", "x": 109.5, "y": 16.0, "w": 1.6, "h": 1.6, "sq": true, "smd": false, "net": "+5V"}, {"n": "2", "x": 112.0, "y": 16.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "elko", "hint": "Polarised! Long leg (+) into the square pad, i.e. to the left. The light stripe with “−” on the can points to the right.", "d": 6.3}, "R30": {"ref": "R30", "val": "47k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 57.0, "y": 53.0, "rot": 90.0, "bx": 55.455, "by": 41.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 57.0, "y": 53.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZDIR_ESP"}, {"n": "2", "x": 57.0, "y": 42.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "47 kΩ", "b5": ["yellow", "violet", "black", "red", "brown"], "b4": ["yellow", "violet", "orange", "gold"]}, "C4": {"ref": "C4", "val": "100µ/16V", "fp": "CP_Radial_D6.3mm_P2.50mm", "x": 93.5, "y": 16.0, "rot": 0.0, "bx": 91.307, "by": 12.553, "bw": 6.888, "bh": 6.895, "pads": [{"n": "1", "x": 93.5, "y": 16.0, "w": 1.6, "h": 1.6, "sq": true, "smd": false, "net": "+5V"}, {"n": "2", "x": 96.0, "y": 16.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "elko", "hint": "Polarised! Long leg (+) into the square pad, i.e. to the left. The light stripe with “−” on the can points to the right.", "d": 6.3}, "R20": {"ref": "R20", "val": "150", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 17.5, "y": 74.16, "rot": 0.0, "bx": 16.405, "by": 72.615, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 17.5, "y": 74.16, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/TORCH_P"}, {"n": "2", "x": 27.66, "y": 74.16, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/TORCH_RC"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "150 Ω", "b5": ["brown", "green", "black", "black", "brown"], "b4": ["brown", "green", "brown", "gold"]}, "R16": {"ref": "R16", "val": "470", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 17.5, "y": 64.0, "rot": 0.0, "bx": 16.405, "by": 62.455, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 17.5, "y": 64.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/EN_P"}, {"n": "2", "x": 27.66, "y": 64.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/EN_LED"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "470 Ω", "b5": ["yellow", "violet", "black", "black", "brown"], "b4": ["yellow", "violet", "brown", "gold"]}, "H3": {"ref": "H3", "val": "M3", "fp": "MountingHole_3.2mm_M3", "x": 4.0, "y": 96.0, "rot": 0.0, "bx": 0.508, "by": 92.502, "bw": 6.987, "bh": 6.995, "pads": [{"n": "", "x": 4.0, "y": 96.0, "w": 3.2, "h": 3.2, "sq": false, "smd": false, "net": ""}], "type": "hole", "hint": "M3 standoff, metal or nylon."}, "D11": {"ref": "D11", "val": "rot TORCH", "fp": "LED_D3.0mm", "x": 40.0, "y": 74.16, "rot": 180.0, "bx": 36.265, "by": 71.905, "bw": 4.93, "bh": 4.51, "pads": [{"n": "1", "x": 40.0, "y": 74.16, "w": 1.8, "h": 1.8, "sq": true, "smd": false, "net": "/TORCH_LED"}, {"n": "2", "x": 37.46, "y": 74.16, "w": 1.8, "h": 1.8, "sq": false, "smd": false, "net": "/TORCH_RC"}], "type": "led", "hint": "Polarised! Short leg and flat side of the body (cathode) into the square pad, i.e. to the right. The long leg (anode) goes into the round pad.", "col": "#e5484d"}, "C1": {"ref": "C1", "val": "47µ/50V", "fp": "CP_Radial_D8.0mm_P3.50mm", "x": 131.0, "y": 17.0, "rot": 0.0, "bx": 128.453, "by": 12.704, "bw": 8.592, "bh": 8.592, "pads": [{"n": "1", "x": 131.0, "y": 17.0, "w": 1.6, "h": 1.6, "sq": true, "smd": false, "net": "+24V"}, {"n": "2", "x": 134.5, "y": 17.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "elko", "hint": "Polarised! Long leg (+) into the square pad, i.e. to the left. The light stripe with “−” on the can points to the right.", "d": 8.0}, "U4": {"ref": "U4", "val": "PC817", "fp": "DIP-4_W7.62mm_Socket", "x": 31.0, "y": 64.0, "rot": 0.0, "bx": 29.435, "by": 62.375, "bw": 10.75, "bh": 5.79, "pads": [{"n": "1", "x": 31.0, "y": 64.0, "w": 1.6, "h": 1.6, "sq": true, "smd": false, "net": "/EN_LED"}, {"n": "2", "x": 31.0, "y": 66.54, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/EN_N"}, {"n": "3", "x": 38.62, "y": 66.54, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}, {"n": "4", "x": 38.62, "y": 64.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "EN_IN"}], "type": "dip", "hint": "Solder in directly (no socket). Dot or notch = pin 1, goes into the square pad at the top left.", "n": 4}, "C15": {"ref": "C15", "val": "100n", "fp": "C_Disc_D5.0mm_W2.5mm_P5.00mm", "x": 90.5, "y": 68.5, "rot": -90.0, "bx": 88.955, "by": 67.405, "bw": 3.09, "bh": 7.19, "pads": [{"n": "1", "x": 90.5, "y": 68.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+3V3"}, {"n": "2", "x": 90.5, "y": 73.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "cer", "hint": "No polarity. Marking on the capacitor: “104”."}, "R29": {"ref": "R29", "val": "4k7", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 87.0, "y": 80.0, "rot": 90.0, "bx": 85.455, "by": 68.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 87.0, "y": 80.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+3V3"}, {"n": "2", "x": 87.0, "y": 69.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "SCL1"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "4.7 kΩ", "b5": ["yellow", "violet", "black", "brown", "brown"], "b4": ["yellow", "violet", "red", "gold"]}, "R21": {"ref": "R21", "val": "4k7", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 27.66, "y": 79.24, "rot": 180.0, "bx": 16.405, "by": 77.695, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 27.66, "y": 79.24, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/TORCH_RC"}, {"n": "2", "x": 17.5, "y": 79.24, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/TORCH_N"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "4.7 kΩ", "b5": ["yellow", "violet", "black", "brown", "brown"], "b4": ["yellow", "violet", "red", "gold"]}, "R11": {"ref": "R11", "val": "33", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 26.5, "y": 53.24, "rot": 180.0, "bx": 15.245, "by": 51.695, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 26.5, "y": 53.24, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ZDIR_Y"}, {"n": "2", "x": 16.34, "y": 53.24, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ZDIR_OUT"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "33 Ω", "b5": ["orange", "orange", "black", "gold", "brown"], "b4": ["orange", "orange", "black", "gold"]}, "R5": {"ref": "R5", "val": "20k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 31.0, "y": 16.08, "rot": 0.0, "bx": 29.905, "by": 14.535, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 31.0, "y": 16.08, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZDIR_3V"}, {"n": "2", "x": 41.16, "y": 16.08, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "20 kΩ", "b5": ["red", "black", "black", "red", "brown"], "b4": ["red", "black", "orange", "gold"]}, "R25": {"ref": "R25", "val": "100k 1%", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 121.5, "y": 73.0, "rot": 0.0, "bx": 120.405, "by": 71.455, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 121.5, "y": 73.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ARC_MEAS"}, {"n": "2", "x": 131.66, "y": 73.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND_ISO"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "100 kΩ", "b5": ["brown", "black", "black", "orange", "brown"], "b4": ["brown", "black", "yellow", "gold"]}, "U9": {"ref": "U9", "val": "LP2950-3.3", "fp": "TO-92_Inline_Wide", "x": 113.5, "y": 66.5, "rot": 0.0, "bx": 112.445, "by": 63.725, "bw": 7.19, "bh": 4.83, "pads": [{"n": "1", "x": 113.5, "y": 66.5, "w": 1.5, "h": 1.5, "sq": true, "smd": false, "net": "3V3_ISO"}, {"n": "2", "x": 116.04, "y": 66.5, "w": 1.5, "h": 1.5, "sq": false, "smd": false, "net": "GND_ISO"}, {"n": "3", "x": 118.58, "y": 66.5, "w": 1.5, "h": 1.5, "sq": false, "smd": false, "net": "5V_ISO"}], "type": "to92", "hint": "The flat side with the marking faces down (towards J4), the round side faces up. Pin 1 (OUT) then sits on the left in the square pad, pin 3 (IN) on the right."}, "C12": {"ref": "C12", "val": "10µ/16V", "fp": "CP_Radial_D5.0mm_P2.00mm", "x": 114.0, "y": 77.0, "rot": 0.0, "bx": 112.208, "by": 74.208, "bw": 5.587, "bh": 5.585, "pads": [{"n": "1", "x": 114.0, "y": 77.0, "w": 1.6, "h": 1.6, "sq": true, "smd": false, "net": "3V3_ISO"}, {"n": "2", "x": 116.0, "y": 77.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND_ISO"}], "type": "elko", "hint": "Polarised! Long leg (+) into the square pad, i.e. to the left. The light stripe with “−” on the can points to the right.", "d": 5.0}, "X1": {"ref": "X1", "val": "24V IN", "fp": "TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal", "x": 101.0, "y": 5.5, "rot": 180.0, "bx": 92.825, "by": 0.355, "bw": 11.26, "bh": 10.9, "pads": [{"n": "1", "x": 101.0, "y": 5.5, "w": 2.6, "h": 2.6, "sq": true, "smd": false, "net": "/+24V_IN"}, {"n": "2", "x": 95.92, "y": 5.5, "w": 2.6, "h": 2.6, "sq": false, "smd": false, "net": "GND"}], "type": "term", "hint": "Wire openings face the top board edge, screws up. ", "side": "top"}, "H4": {"ref": "H4", "val": "M3", "fp": "MountingHole_3.2mm_M3", "x": 79.0, "y": 96.0, "rot": 0.0, "bx": 75.508, "by": 92.502, "bw": 6.987, "bh": 6.995, "pads": [{"n": "", "x": 79.0, "y": 96.0, "w": 3.2, "h": 3.2, "sq": false, "smd": false, "net": ""}], "type": "hole", "hint": "M3 standoff, metal or nylon."}, "J2": {"ref": "J2", "val": "ESP32 rechts 25,4 mm", "fp": "PinSocket_1x15_P2.54mm_Vertical", "x": 61.6, "y": 44.0, "rot": 180.0, "bx": 59.785, "by": 6.625, "bw": 3.63, "bh": 39.19, "pads": [{"n": "1", "x": 61.6, "y": 44.0, "w": 1.7, "h": 1.7, "sq": true, "smd": false, "net": "unconnected-(J2-Pin_1-Pad1)"}, {"n": "2", "x": 61.6, "y": 41.46, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SCL0"}, {"n": "3", "x": 61.6, "y": 38.92, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J2-Pin_3-Pad3)"}, {"n": "4", "x": 61.6, "y": 36.38, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J2-Pin_4-Pad4)"}, {"n": "5", "x": 61.6, "y": 33.84, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SDA0"}, {"n": "6", "x": 61.6, "y": 31.3, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SCL1"}, {"n": "7", "x": 61.6, "y": 28.76, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SDA1"}, {"n": "8", "x": 61.6, "y": 26.22, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J2-Pin_8-Pad8)"}, {"n": "9", "x": 61.6, "y": 23.68, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ZDIR_ESP"}, {"n": "10", "x": 61.6, "y": 21.14, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ZSTEP_ESP"}, {"n": "11", "x": 61.6, "y": 18.6, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SEL_ESP"}, {"n": "12", "x": 61.6, "y": 16.06, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J2-Pin_12-Pad12)"}, {"n": "13", "x": 61.6, "y": 13.52, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J2-Pin_13-Pad13)"}, {"n": "14", "x": 61.6, "y": 10.98, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "GND"}, {"n": "15", "x": 61.6, "y": 8.44, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "+3V3"}], "type": "sock", "hint": "ONLY if your ESP32 board has 25.4 mm row spacing (the usual case with the DOIT board). Otherwise J3. Never both!"}, "R2": {"ref": "R2", "val": "10k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 18.0, "y": 11.0, "rot": 0.0, "bx": 16.905, "by": 9.455, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 18.0, "y": 11.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZSTEP_IN"}, {"n": "2", "x": 28.16, "y": 11.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZSTEP_3V"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "10 kΩ", "b5": ["brown", "black", "black", "red", "brown"], "b4": ["brown", "black", "orange", "gold"]}, "R34": {"ref": "R34", "val": "10k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 71.0, "y": 88.0, "rot": 90.0, "bx": 69.455, "by": 76.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 71.0, "y": 88.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+3V3"}, {"n": "2", "x": 71.0, "y": 77.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ENC_SW"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "10 kΩ", "b5": ["brown", "black", "black", "red", "brown"], "b4": ["brown", "black", "orange", "gold"]}, "C3": {"ref": "C3", "val": "100n", "fp": "C_Disc_D5.0mm_W2.5mm_P5.00mm", "x": 100.5, "y": 16.0, "rot": 0.0, "bx": 99.405, "by": 14.455, "bw": 7.19, "bh": 3.09, "pads": [{"n": "1", "x": 100.5, "y": 16.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+5V"}, {"n": "2", "x": 105.5, "y": 16.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "cer", "hint": "No polarity. Marking on the capacitor: “104”."}, "F1": {"ref": "F1", "val": "PTC 0,5 A / 30 V", "fp": "Fuse_Bourns_MF-RHT050", "x": 106.5, "y": 3.0, "rot": 0.0, "bx": 105.055, "by": 1.805, "bw": 7.99, "bh": 3.59, "pads": [{"n": "1", "x": 106.5, "y": 3.0, "w": 1.71, "h": 1.71, "sq": false, "smd": false, "net": "/+24V_IN"}, {"n": "2", "x": 111.6, "y": 4.2, "w": 1.71, "h": 1.71, "sq": false, "smd": false, "net": "/+24V_F"}], "type": "ptc", "hint": "No polarity. Yellow disc, do not push the kinked legs all the way through."}, "R32": {"ref": "R32", "val": "10k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 64.0, "y": 88.0, "rot": 90.0, "bx": 62.455, "by": 76.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 64.0, "y": 88.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+3V3"}, {"n": "2", "x": 64.0, "y": 77.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ENC_A"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "10 kΩ", "b5": ["brown", "black", "black", "red", "brown"], "b4": ["brown", "black", "orange", "gold"]}, "R19": {"ref": "R19", "val": "10k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 108.0, "y": 37.5, "rot": 0.0, "bx": 106.905, "by": 35.955, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 108.0, "y": 37.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+3V3"}, {"n": "2", "x": 118.16, "y": 37.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ARC_IN"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "10 kΩ", "b5": ["brown", "black", "black", "red", "brown"], "b4": ["brown", "black", "orange", "gold"]}, "H2": {"ref": "H2", "val": "M3", "fp": "MountingHole_3.2mm_M3", "x": 146.0, "y": 3.5, "rot": 0.0, "bx": 142.508, "by": 0.002, "bw": 6.987, "bh": 6.995, "pads": [{"n": "", "x": 146.0, "y": 3.5, "w": 3.2, "h": 3.2, "sq": false, "smd": false, "net": ""}], "type": "hole", "hint": "M3 standoff, metal or nylon."}, "U2": {"ref": "U2", "val": "74ACT157", "fp": "DIP-16_W7.62mm_Socket", "x": 30.0, "y": 38.0, "rot": 0.0, "bx": 28.435, "by": 36.375, "bw": 10.75, "bh": 21.03, "pads": [{"n": "1", "x": 30.0, "y": 38.0, "w": 1.6, "h": 1.6, "sq": true, "smd": false, "net": "/SEL"}, {"n": "2", "x": 30.0, "y": 40.54, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZSTEP_IN"}, {"n": "3", "x": 30.0, "y": 43.08, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZSTEP_ESP"}, {"n": "4", "x": 30.0, "y": 45.62, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ZSTEP_Y"}, {"n": "5", "x": 30.0, "y": 48.16, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZDIR_IN"}, {"n": "6", "x": 30.0, "y": 50.7, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "ZDIR_ESP"}, {"n": "7", "x": 30.0, "y": 53.24, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/ZDIR_Y"}, {"n": "8", "x": 30.0, "y": 55.78, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}, {"n": "9", "x": 37.62, "y": 55.78, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "unconnected-(U2-Zc-Pad9)"}, {"n": "10", "x": 37.62, "y": 53.24, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}, {"n": "11", "x": 37.62, "y": 50.7, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}, {"n": "12", "x": 37.62, "y": 48.16, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "unconnected-(U2-Zd-Pad12)"}, {"n": "13", "x": 37.62, "y": 45.62, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}, {"n": "14", "x": 37.62, "y": 43.08, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}, {"n": "15", "x": 37.62, "y": 40.54, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}, {"n": "16", "x": 37.62, "y": 38.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+5V"}], "type": "dip", "hint": "Solder in only the socket for now: notch of the socket towards the pin 1 side (top left). The chip goes in at the very end, notch in the same direction.", "n": 16}, "R17": {"ref": "R17", "val": "10k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 43.0, "y": 74.0, "rot": 90.0, "bx": 41.455, "by": 62.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 43.0, "y": 74.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+3V3"}, {"n": "2", "x": 43.0, "y": 63.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "EN_IN"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "10 kΩ", "b5": ["brown", "black", "black", "red", "brown"], "b4": ["brown", "black", "orange", "gold"]}, "H5": {"ref": "H5", "val": "M3", "fp": "MountingHole_3.2mm_M3", "x": 145.5, "y": 96.0, "rot": 0.0, "bx": 142.008, "by": 92.502, "bw": 6.987, "bh": 6.995, "pads": [{"n": "", "x": 145.5, "y": 96.0, "w": 3.2, "h": 3.2, "sq": false, "smd": false, "net": ""}], "type": "hole", "hint": "NYLON standoff with a nylon screw! This hole is on the isolated measurement side."}, "C14": {"ref": "C14", "val": "100n", "fp": "C_Disc_D5.0mm_W2.5mm_P5.00mm", "x": 102.5, "y": 77.5, "rot": 90.0, "bx": 100.955, "by": 71.405, "bw": 3.09, "bh": 7.19, "pads": [{"n": "1", "x": 102.5, "y": 77.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "3V3_ISO"}, {"n": "2", "x": 102.5, "y": 72.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND_ISO"}], "type": "cer", "hint": "No polarity. Marking on the capacitor: “104”."}, "R12": {"ref": "R12", "val": "1k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 46.5, "y": 53.0, "rot": 90.0, "bx": 44.955, "by": 41.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 46.5, "y": 53.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "SEL_ESP"}, {"n": "2", "x": 46.5, "y": 42.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/SEL"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "1 kΩ", "b5": ["brown", "black", "black", "brown", "brown"], "b4": ["brown", "black", "red", "gold"]}, "R28": {"ref": "R28", "val": "4k7", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 83.0, "y": 80.0, "rot": 90.0, "bx": 81.455, "by": 68.745, "bw": 3.09, "bh": 12.35, "pads": [{"n": "1", "x": 83.0, "y": 80.0, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+3V3"}, {"n": "2", "x": 83.0, "y": 69.84, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "SDA1"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "4.7 kΩ", "b5": ["yellow", "violet", "black", "brown", "brown"], "b4": ["yellow", "violet", "red", "gold"]}, "R7": {"ref": "R7", "val": "20k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 31.0, "y": 21.16, "rot": 0.0, "bx": 29.905, "by": 19.615, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 31.0, "y": 21.16, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "XSTEP_3V"}, {"n": "2", "x": 41.16, "y": 21.16, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "20 kΩ", "b5": ["red", "black", "black", "red", "brown"], "b4": ["red", "black", "orange", "gold"]}, "C6": {"ref": "C6", "val": "100µ/10V", "fp": "CP_Radial_D6.3mm_P2.50mm", "x": 31.0, "y": 74.16, "rot": 0.0, "bx": 28.807, "by": 70.713, "bw": 6.888, "bh": 6.895, "pads": [{"n": "1", "x": 31.0, "y": 74.16, "w": 1.6, "h": 1.6, "sq": true, "smd": false, "net": "/TORCH_RC"}, {"n": "2", "x": 33.5, "y": 74.16, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/TORCH_N"}], "type": "elko", "hint": "Polarised! Long leg (+) into the square pad, i.e. to the left. The light stripe with “−” on the can points to the right.", "d": 6.3}, "C5": {"ref": "C5", "val": "100n", "fp": "C_Disc_D5.0mm_W2.5mm_P5.00mm", "x": 40.5, "y": 35.5, "rot": 0.0, "bx": 39.405, "by": 33.955, "bw": 7.19, "bh": 3.09, "pads": [{"n": "1", "x": 40.5, "y": 35.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "+5V"}, {"n": "2", "x": 45.5, "y": 35.5, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "GND"}], "type": "cer", "hint": "No polarity. Marking on the capacitor: “104”."}, "J3": {"ref": "J3", "val": "ESP32 rechts 22,86 mm (alternativ)", "fp": "PinSocket_1x15_P2.54mm_Vertical", "x": 64.14, "y": 44.0, "rot": 180.0, "bx": 62.82, "by": 7.12, "bw": 2.64, "bh": 38.2, "pads": [{"n": "1", "x": 64.14, "y": 44.0, "w": 1.7, "h": 1.7, "sq": true, "smd": false, "net": "unconnected-(J3-Pin_1-Pad1)"}, {"n": "2", "x": 64.14, "y": 41.46, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SCL0"}, {"n": "3", "x": 64.14, "y": 38.92, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J3-Pin_3-Pad3)"}, {"n": "4", "x": 64.14, "y": 36.38, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J3-Pin_4-Pad4)"}, {"n": "5", "x": 64.14, "y": 33.84, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SDA0"}, {"n": "6", "x": 64.14, "y": 31.3, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SCL1"}, {"n": "7", "x": 64.14, "y": 28.76, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SDA1"}, {"n": "8", "x": 64.14, "y": 26.22, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J3-Pin_8-Pad8)"}, {"n": "9", "x": 64.14, "y": 23.68, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ZDIR_ESP"}, {"n": "10", "x": 64.14, "y": 21.14, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "ZSTEP_ESP"}, {"n": "11", "x": 64.14, "y": 18.6, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "SEL_ESP"}, {"n": "12", "x": 64.14, "y": 16.06, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J3-Pin_12-Pad12)"}, {"n": "13", "x": 64.14, "y": 13.52, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "unconnected-(J3-Pin_13-Pad13)"}, {"n": "14", "x": 64.14, "y": 10.98, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "GND"}, {"n": "15", "x": 64.14, "y": 8.44, "w": 1.7, "h": 1.7, "sq": false, "smd": false, "net": "+3V3"}], "type": "sock", "hint": "ONLY if your ESP32 board has 22.86 mm row spacing. Otherwise J3 stays empty and J2 is fitted. Never both!"}, "R6": {"ref": "R6", "val": "10k", "fp": "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", "x": 18.0, "y": 21.16, "rot": 0.0, "bx": 16.905, "by": 19.615, "bw": 12.35, "bh": 3.09, "pads": [{"n": "1", "x": 18.0, "y": 21.16, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "/XSTEP_IN"}, {"n": "2", "x": 28.16, "y": 21.16, "w": 1.6, "h": 1.6, "sq": false, "smd": false, "net": "XSTEP_3V"}], "type": "res", "hint": "No polarity. For tidiness, fit all of them so the bands read from the left or from the top.", "ohm": "10 kΩ", "b5": ["brown", "black", "black", "red", "brown"], "b4": ["brown", "black", "orange", "gold"]}}, "modules": {"ESP": {"ref": "ESP", "val": "ESP32 DevKit (30 pins)", "x0": 59.8, "y0": 1.0, "x1": 88.6, "y1": 53.0, "hint": "Metal shield up, USB socket towards the top board edge (towards the 24 V terminal X1). The pin row EN … VIN then plugs into J1 on the right."}, "ADS": {"ref": "ADS", "val": "ADS1115 module (Adafruit 1085)", "x0": 111.0, "y0": 80.0, "x1": 138.9, "y1": 98.6, "hint": "Components up, the module lies over the outline on the measurement side. VDD is on the left, A3 on the right."}}, "extra": {"KAB": {"ref": "KAB", "type": "extra", "val": "10-wire ribbon cable + IDC socket", "hint": "Rainbow cable: brown wire (wire 1) on pin 1 of the IDC socket (triangle), press it evenly in the vice. The key of the socket only fits one way into the slot of J5 (left). Keep the length to 1 m at most if you can."}, "OLED": {"ref": "OLED", "type": "extra", "val": "OLED 2.42″ SSD1309, I2C", "hint": "Solder by name, not 1:1: red (wire 2) → GND, brown (wire 1) → VDD, yellow (wire 4) → SCL, orange (wire 3) → SDA. On the module the pins are in the order GND, VDD, SCL, SDA."}, "ENC": {"ref": "ENC", "type": "extra", "val": "Rotary encoder KY-040", "hint": "Green (wire 5) → CLK, blue (wire 6) → DT, violet (wire 7) → SW, grey (wire 8) → GND, white (wire 9) → + (3.3 V, not 5 V). Cut off black (wire 10). If the target value changes the wrong way when turning: swap CLK and DT."}}, "steps": [{"id": "smd", "title": "ISO1540 (SMD)", "refs": ["U10"], "tips": ["First, while the board still lies flat.", "Tin one corner pad, place the chip with tweezers, align it and tack this one leg.", "Check the position (all 8 legs centred on the pads), only then solder the other legs.", "Remove bridges with flux and desoldering braid. Finally inspect with a magnifier."]}, {"id": "res", "title": "Resistors", "refs": ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R24", "R25", "R26", "R27", "R28", "R29", "R30", "R32", "R33", "R34"], "tips": ["Bend the legs to 10.16 mm pitch, press the resistor flat onto the board.", "Check every value with the multimeter before fitting. On blue metal film resistors red, orange and brown are hard to tell apart.", "Best go value by value (table below), then nothing gets mixed up.", "In the board view the labels cover the bands: switch off “Labels” below the picture.", "Splay the legs slightly on the bottom side, solder, trim with side cutters."]}, {"id": "diode", "title": "Diode", "refs": ["D1"], "tips": ["Reverse polarity protection diode 1N5819. The direction of the silver ring is what matters."]}, {"id": "cer", "title": "Ceramic capacitors", "refs": ["C3", "C5", "C9", "C10", "C13", "C14", "C15"], "tips": ["“104” = 100 nF, “103” = 10 nF (C9 only).", "No polarity, flat or close to the board."]}, {"id": "ic", "title": "IC socket, optocouplers, PhotoMOS", "refs": ["U2", "U4", "U5", "U6", "U7"], "tips": ["U2: only the DIP-16 socket. The 74ACT157 is plugged in after the voltage test.", "Solder U4–U6 (PC817) and U7 (AQY212EH) in directly. To hold them in place, solder two diagonal legs first.", "Pin 1 is marked on the part with a dot or a notch, on the board with the square pad."]}, {"id": "led", "title": "LEDs", "refs": ["D3", "D11"], "tips": ["D3 green (power), D11 red (torch start).", "Short leg = cathode = square pad. The LED can sit directly on the board or a bit higher, depending on whether it should be visible through the enclosure."]}, {"id": "small", "title": "Voltage regulator and fuse", "refs": ["U9", "F1"], "tips": ["U9 (LP2950) sits on the isolated measurement side.", "F1 is a resettable fuse with no polarity."]}, {"id": "hdr", "title": "Socket strips and boxed header", "refs": ["J1", "J2", "J3", "J4", "J5"], "tips": ["First measure the distance between the two pin rows on the ESP32 board: 25.4 mm → fit J2, 22.86 mm → J3. Never both.", "Plug the strips onto the module and solder them in together, then they fit later without strain.", "J5: key slot to the left."]}, {"id": "elko", "title": "Electrolytic capacitors", "refs": ["C1", "C2", "C4", "C6", "C11", "C12"], "tips": ["All polarised: + into the square pad, the minus stripe on the can to the other side.", "C1 sees 24 V: only the 50 V type (47 µF / 50 V).", "C6 (100 µF): the board says 10 V, the 16 V type from the kit is just as correct.", "C11, C12 (10 µF): the 50 V type from the kit fits too, as long as it matches the hole spacing."]}, {"id": "dcdc", "title": "DC/DC converters", "refs": ["U1", "U8"], "tips": ["U1 (TSR 1-2450): 24 V → 5 V. U8 (TMA 0505S): isolated 5 V for the measurement side.", "Pin 1 into the square pad in each case. Align vertically, solder one leg first, check the fit, then the others."]}, {"id": "term", "title": "Screw terminals", "refs": ["X1", "X2", "X3", "X4", "X5", "X7"], "tips": ["Slide the 4- and 6-pole terminals together from 2-pole ones before fitting them.", "Wire openings always towards the board edge.", "Some pads connect to large copper areas: solder a little longer and hotter until the solder flows cleanly into the hole."]}, {"id": "final", "title": "Testing, modules, mounting", "refs": ["H1", "H2", "H3", "H4", "H5", "ESP", "ADS"], "tips": ["First without ESP32, ADS1115 and 74ACT157: check for shorts with the multimeter (24 V–GND, 5 V–GND).", "Apply 24 V: green LED D3 lights up, X4 pin 4 to pin 3 reads ≈ 5 V. Switch the power off again.", "Then plug in: 74ACT157 into the socket (notch up), ESP32 (USB socket towards the top edge, metal shield up), ADS1115 module (components up).", "Standoffs: H1–H4 any material, H5 on the measurement side must be nylon."]}, {"id": "ui", "title": "Wiring the control panel (display + rotary knob)", "refs": ["KAB", "OLED", "ENC"], "focus": ["J5"], "tips": ["Crimp an IDC socket only on the THC end. At the control panel the cable is split and soldered directly to the modules, no adapter needed.", "At the control panel end, split the cable into two strands for about 10 cm: put a utility knife into the groove between wire 4 (yellow) and wire 5 (green).", "Strip the wires 3 mm, tin them and solder them to the pin headers of the modules, heat shrink on every joint.", "Strain relief with a cable tie or a printed clamp right in front of the modules. Otherwise the thin strands break at the solder joint.", "Careful, the wire colours say nothing about plus and minus: red (wire 2) is GND, plus is brown (wire 1) and white (wire 9).", "Before plugging it in for the first time, measure with the ESP32 fitted: J5 pin 1 to pin 2 = 3.3 V.", "Test: the OLED shows “ESP32 THC”. Every detent of the knob changes the target voltage by 0.5 V. A short press opens the menu (only while the THC is off).", "If the display stays dark: SDA and SCL swapped? Otherwise add 2× 4.7 kΩ directly at the OLED, from VDD to SCL and from VDD to SDA.", "If the picture is shifted or garbled, the SSD1309 does not get along with the SSD1306 library. Then the firmware is switched to U8g2."]}], "rtable": [{"ohm": "33 Ω", "refs": ["R10", "R11"], "b5": ["orange", "orange", "black", "gold", "brown"], "b4": ["orange", "orange", "black", "gold"]}, {"ohm": "150 Ω", "refs": ["R20"], "b5": ["brown", "green", "black", "black", "brown"], "b4": ["brown", "green", "brown", "gold"]}, {"ohm": "180 Ω", "refs": ["R18"], "b5": ["brown", "grey", "black", "black", "brown"], "b4": ["brown", "grey", "brown", "gold"]}, {"ohm": "470 Ω", "refs": ["R16"], "b5": ["yellow", "violet", "black", "black", "brown"], "b4": ["yellow", "violet", "brown", "gold"]}, {"ohm": "1 kΩ", "refs": ["R1", "R12", "R14"], "b5": ["brown", "black", "black", "brown", "brown"], "b4": ["brown", "black", "red", "gold"]}, {"ohm": "4.7 kΩ", "refs": ["R21", "R26", "R27", "R28", "R29"], "b5": ["yellow", "violet", "black", "brown", "brown"], "b4": ["yellow", "violet", "red", "gold"]}, {"ohm": "10 kΩ", "refs": ["R2", "R4", "R6", "R8", "R13", "R17", "R19", "R32", "R33", "R34"], "b5": ["brown", "black", "black", "red", "brown"], "b4": ["brown", "black", "orange", "gold"]}, {"ohm": "20 kΩ", "refs": ["R3", "R5", "R7", "R9"], "b5": ["red", "black", "black", "red", "brown"], "b4": ["red", "black", "orange", "gold"]}, {"ohm": "47 kΩ", "refs": ["R15", "R30"], "b5": ["yellow", "violet", "black", "red", "brown"], "b4": ["yellow", "violet", "orange", "gold"]}, {"ohm": "100 kΩ", "refs": ["R24", "R25"], "b5": ["brown", "black", "black", "orange", "brown"], "b4": ["brown", "black", "yellow", "gold"]}]};
+const NS = "http://www.w3.org/2000/svg";
+const RC = {black:"#1b1b1b",brown:"#7b4a22",red:"#d4362f",orange:"#f08a24",yellow:"#f3d02b",green:"#2f9e50",blue:"#2f6fd6",violet:"#8a4fc6",grey:"#8d8d8d",white:"#f5f5f5",gold:"#c9a227",silver:"#c3c9cf"};
+const C = {mask:"#1f6b45", maskEdge:"#174f33", pad:"#cdd2d6", hole:"#1c232b", silk:"#f2f5f3", hi:"#ffd23f"};
+
+const stepOf = {};
+D.steps.forEach((s,i)=>s.refs.forEach(r=>stepOf[r]=i));
+const allRefs = D.steps.flatMap(s=>s.refs);
+let cur = 0, selRef = null, showAll = false, showLabels = true;
+let done = {};
+try{ done = JSON.parse(localStorage.getItem("thc-best-done")||"{}") || {}; }catch(e){ done = {}; }
+try{ const s = parseInt(localStorage.getItem("thc-best-step")); if(s>=0 && s<D.steps.length) cur = s; }catch(e){}
+
+function el(tag, attrs, parent){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function partInfo(r){ return D.parts[r] || D.modules[r] || D.extra[r]; }
+const FINAL = D.steps.findIndex(s=>s.id==="final");
+
+// ---------------------------------------------------------------- Drawing
+function axis(p){ // two pads -> centre, angle; reading direction left->right or top->bottom
+  let a=p.pads[0], b=p.pads[1];
+  return {cx:(a.x+b.x)/2, cy:(a.y+b.y)/2, len:Math.hypot(b.x-a.x,b.y-a.y), ang:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI, a, b};
+}
+function readAxis(p){ const ax=axis(p); let a=ax.a,b=ax.b; if(a.x>b.x+0.01 || (Math.abs(a.x-b.x)<0.01 && a.y>b.y)){[a,b]=[b,a];} return {cx:ax.cx,cy:ax.cy,len:ax.len,ang:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI}; }
+function local(g,cx,cy,ang){ return el("g",{transform:`translate(${cx} ${cy}) rotate(${ang})`},g); }
+
+function drawPads(g,p){
+  for(const q of p.pads){
+    if(q.smd){ el("rect",{x:q.x-q.w/2,y:q.y-q.h/2,width:q.w,height:q.h,fill:C.pad,rx:.12},g); continue; }
+    const r=Math.min(q.w,q.h)/2;
+    if(q.sq) el("rect",{x:q.x-q.w/2,y:q.y-q.h/2,width:q.w,height:q.h,fill:C.pad,rx:.2},g);
+    else if(Math.abs(q.w-q.h)>.05) el("rect",{x:q.x-q.w/2,y:q.y-q.h/2,width:q.w,height:q.h,fill:C.pad,rx:r},g);
+    else el("circle",{cx:q.x,cy:q.y,r:r,fill:C.pad},g);
+    el("circle",{cx:q.x,cy:q.y,r:Math.min(q.w,q.h)*0.27,fill:C.hole},g);
+  }
+}
+function marker(g,x,y,t){
+  el("circle",{cx:x,cy:y,r:1.05,fill:C.hi,stroke:"#1a1300","stroke-width":.18},g);
+  const tx=el("text",{x:x,y:y+.55,"text-anchor":"middle","font-size":1.45,"font-weight":700,fill:"#1a1300"},g); tx.textContent=t;
+}
+
+function body(g,p,r){
+  const t=p.type;
+  if(t==="res"){
+    const ax=readAxis(p), L=local(g,ax.cx,ax.cy,ax.ang);
+    el("line",{x1:-ax.len/2,y1:0,x2:ax.len/2,y2:0,stroke:"#aeb4ba","stroke-width":.55},L);
+    el("rect",{x:-3.15,y:-1.25,width:6.3,height:2.5,rx:1.05,fill:"#86b6dc",stroke:"#5d8db3","stroke-width":.15},L);
+    const xs=[-2.25,-1.45,-0.65,0.15,2.05];
+    p.b5.forEach((c,i)=>el("rect",{x:xs[i],y:-1.25,width:.5,height:2.5,fill:RC[c]||"#000"},L));
+  } else if(t==="cer"){
+    const ax=readAxis(p), L=local(g,ax.cx,ax.cy,ax.ang);
+    el("rect",{x:-2.5,y:-1.25,width:5,height:2.5,rx:1.2,fill:"#d79c3a",stroke:"#9c6c1e","stroke-width":.15},L);
+    const tx=el("text",{x:0,y:.55,"text-anchor":"middle","font-size":1.5,"font-weight":600,fill:"#3a2606"},L); tx.textContent=p.val.startsWith("10n")?"103":"104";
+  } else if(t==="elko"){
+    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang), R=p.d/2;  // local: pad 1 (+) at -x
+    const id="clip"+p.ref; const cp=el("clipPath",{id},L); el("circle",{cx:0,cy:0,r:R},cp);
+    el("circle",{cx:0,cy:0,r:R,fill:"#20365a",stroke:"#0f1d33","stroke-width":.2},L);
+    el("rect",{x:R*0.42,y:-R,width:R,height:2*R,fill:"#c9d4e0","clip-path":`url(#${id})`},L);
+    const m=el("text",{x:R*0.7,y:.6,"text-anchor":"middle","font-size":1.8,"font-weight":700,fill:"#20365a",transform:`rotate(${-ax.ang} ${R*0.7} 0)`},L); m.textContent="−";
+    el("circle",{cx:0,cy:0,r:R*0.28,fill:"none",stroke:"#3a5584","stroke-width":.15},L);
+  } else if(t==="diode"){
+    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang); // pad 1 = cathode at -x
+    el("line",{x1:-ax.len/2,y1:0,x2:ax.len/2,y2:0,stroke:"#aeb4ba","stroke-width":.6},L);
+    el("rect",{x:-2.6,y:-1.35,width:5.2,height:2.7,rx:.5,fill:"#1d1d1f"},L);
+    el("rect",{x:-2.2,y:-1.35,width:.8,height:2.7,fill:"#c3c9cf"},L);
+  } else if(t==="led"){
+    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang); // pad 1 = cathode at -x, flattened
+    el("path",{d:"M -1.2 -0.9 A 1.5 1.5 0 1 1 -1.2 0.9 Z",fill:p.col,"fill-opacity":.9,stroke:"#00000080","stroke-width":.15},L);
+    el("circle",{cx:0.2,cy:-0.35,r:.35,fill:"#ffffff",opacity:.55},L);
+  } else if(t==="dip"){
+    const xs=p.pads.map(q=>q.x), ys=p.pads.map(q=>q.y);
+    const vert=new Set(xs.map(v=>v.toFixed(2))).size===2;
+    const p1=p.pads[0];
+    let x0,y0,w,h,nx,ny;
+    if(vert){ const c=(Math.min(...xs)+Math.max(...xs))/2; x0=c-3.2; w=6.4; y0=Math.min(...ys)-1.3; h=Math.max(...ys)-Math.min(...ys)+2.6; nx=c; ny=(Math.abs(p1.y-y0)<Math.abs(p1.y-(y0+h)))?y0:y0+h; }
+    else { const c=(Math.min(...ys)+Math.max(...ys))/2; y0=c-3.2; h=6.4; x0=Math.min(...xs)-1.3; w=Math.max(...xs)-Math.min(...xs)+2.6; ny=c; nx=(Math.abs(p1.x-x0)<Math.abs(p1.x-(x0+w)))?x0:x0+w; }
+    const socket = p.ref==="U2";
+    const chipIn = socket && (showAll || cur>=FINAL);
+    if(socket){
+      el("rect",{x:x0-.4,y:y0-.4,width:w+.8,height:h+.8,rx:.5,fill:"#2a2c30",stroke:"#111","stroke-width":.15},g);
+      el("rect",{x:x0+1.5,y:y0+2,width:w-3,height:h-4,fill:"#14171a"},g);
+    }
+    if(!socket || chipIn){
+      el("rect",{x:x0,y:y0,width:w,height:h,rx:.4,fill:"#1f2124",stroke:"#000","stroke-width":.12},g);
+      el("circle",{cx:p1.x+(nx===p1.x?0:(p1.x<nx?-0:0))+(vert?(p1.x<x0+w/2?1.9:-1.9):(0)), cy:p1.y+(vert?0:(p1.y<y0+h/2?1.9:-1.9)),r:.45,fill:"#9aa0a6"},g);
+    }
+    if(!socket || chipIn) el("circle",{cx:nx,cy:ny,r:.9,fill:C.mask},g);
+    else el("rect",{x:nx-.9,y:ny-.45,width:1.8,height:.9,fill:"#14171a",transform:vert?"":`rotate(90 ${nx} ${ny})`},g);
+    if(!socket || chipIn){
+      const cx=x0+w/2, cy=y0+h/2, lab=p.val.split(" ")[0];
+      const tx=el("text",{x:cx,y:cy+.45,"text-anchor":"middle","font-size":Math.min(1.5,(vert?h:w)/lab.length*1.6),fill:"#c9ced3",transform:vert?`rotate(-90 ${cx} ${cy})`:""},g); tx.textContent=lab;
+    }
+  } else if(t==="to92"){
+    const q=p.pads[1], L=local(g,q.x,q.y,-p.rot);
+    el("path",{d:"M -1.75 1.75 L 1.75 1.75 A 2.48 2.48 0 1 0 -1.75 1.75 Z",fill:"#1f2124",stroke:"#000","stroke-width":.12},L);
+    const tx=el("text",{x:0,y:1.2,"text-anchor":"middle","font-size":.95,fill:"#c9ced3"},L); tx.textContent="2950";
+  } else if(t==="dcdc"){
+    el("rect",{x:p.bx+.35,y:p.by+.35,width:p.bw-.7,height:p.bh-.7,rx:.4,fill:p.ref==="U1"?"#202226":"#24324d",stroke:"#000","stroke-width":.15},g);
+    const tx=el("text",{x:p.bx+p.bw/2,y:p.by+p.bh/2+1.4,"text-anchor":"middle","font-size":1.5,"font-weight":600,fill:"#d6dbe0"},g); tx.textContent=p.val;
+    const p1=p.pads[0]; el("circle",{cx:p1.x,cy:p.by+p.bh-1.4,r:.5,fill:"#d6dbe0"},g);
+  } else if(t==="soic"){
+    for(const q of p.pads) el("rect",{x:q.x-(q.w*0.45),y:q.y-.22,width:q.w*0.9,height:.44,fill:"#b9bfc5"},g);
+    el("rect",{x:p.x-1.95,y:p.y-2.45,width:3.9,height:4.9,rx:.25,fill:"#1f2124",stroke:"#000","stroke-width":.1},g);
+    const p1=p.pads[0]; el("circle",{cx:p.x+(p1.x>p.x?1.15:-1.15),cy:p.y+(p1.y>p.y?1.6:-1.6),r:.35,fill:"#9aa0a6"},g);
+  } else if(t==="sock"){
+    const xs=p.pads.map(q=>q.x), ys=p.pads.map(q=>q.y);
+    const x0=Math.min(...xs)-1.27, y0=Math.min(...ys)-1.27, w=Math.max(...xs)-Math.min(...xs)+2.54, h=Math.max(...ys)-Math.min(...ys)+2.54;
+    el("rect",{x:x0,y:y0,width:w,height:h,rx:.2,fill:"#1b1c1e",stroke:"#000","stroke-width":.12},g);
+    for(const q of p.pads) el("rect",{x:q.x-.45,y:q.y-.45,width:.9,height:.9,fill:"#4a4e54"},g);
+  } else if(t==="idc"){
+    el("rect",{x:50.82,y:76.9,width:8.9,height:20.36,rx:.3,fill:"#2c2e32",stroke:"#000","stroke-width":.15},g);
+    el("rect",{x:52.02,y:78.09,width:6.5,height:17.98,fill:"#121315"},g);
+    el("rect",{x:50.6,y:85.03,width:1.45,height:4.1,fill:"#121315"},g);
+    for(const q of p.pads) el("rect",{x:q.x-.32,y:q.y-.32,width:.64,height:.64,fill:"#d8b85a"},g);
+  } else if(t==="term"){
+    const x0=p.bx+.2,y0=p.by+.2,w=p.bw-.4,h=p.bh-.4;
+    el("rect",{x:x0,y:y0,width:w,height:h,rx:.5,fill:"#2f7d4e",stroke:"#173f27","stroke-width":.18},g);
+    const s=p.side, th=2.2;
+    const strip = s==="left"?{x:x0,y:y0,width:th,height:h}: s==="right"?{x:x0+w-th,y:y0,width:th,height:h}: s==="top"?{x:x0,y:y0,width:w,height:th}:{x:x0,y:y0+h-th,width:w,height:th};
+    el("rect",Object.assign({fill:"#235f3b"},strip),g);
+    for(const q of p.pads){
+      if(s==="left"||s==="right") el("rect",{x:strip.x+.35,y:q.y-1.5,width:th-.7,height:3,rx:.3,fill:"#0c2116"},g);
+      else el("rect",{x:q.x-1.5,y:strip.y+.35,width:3,height:th-.7,rx:.3,fill:"#0c2116"},g);
+      el("circle",{cx:q.x,cy:q.y,r:1.55,fill:"#c9ced3",stroke:"#7f868c","stroke-width":.15},g);
+      el("line",{x1:q.x-1.1,y1:q.y+1.1,x2:q.x+1.1,y2:q.y-1.1,stroke:"#5d646a","stroke-width":.35},g);
+    }
+  } else if(t==="ptc"){
+    const ax=axis(p), L=local(g,ax.cx,ax.cy,ax.ang);
+    el("rect",{x:-3.7,y:-1.5,width:7.4,height:3,rx:1.5,fill:"#e2b22a",stroke:"#a57d12","stroke-width":.15},L);
+  } else if(t==="hole"){
+    if(showAll || cur>=FINAL){
+      const pts=[...Array(6)].map((_,i)=>{const a=Math.PI/3*i; return `${p.x+2.9*Math.cos(a)},${p.y+2.9*Math.sin(a)}`}).join(" ");
+      el("polygon",{points:pts,fill:p.ref==="H5"?"#efe9dc":"#b9c0c6",stroke:"#6b7278","stroke-width":.15},g);
+      el("circle",{cx:p.x,cy:p.y,r:1.45,fill:p.ref==="H5"?"#d9d1bf":"#8d959c"},g);
+    }
+  }
+}
+
+function drawModule(g,m,full){
+  const w=m.x1-m.x0, h=m.y1-m.y0;
+  if(!full){
+    el("rect",{x:m.x0,y:m.y0,width:w,height:h,rx:.8,fill:"none",stroke:C.silk,"stroke-opacity":.5,"stroke-width":.25,"stroke-dasharray":"1.2 .9"},g);
+    const tx=el("text",{x:m.x0+w/2,y:m.ref==="ESP"?m.y0+h-2:m.y0+3,"text-anchor":"middle","font-size":1.9,fill:C.silk,"fill-opacity":.6},g);
+    tx.textContent=m.ref==="ESP"?"ESP32 · USB ↑":"ADS1115 module";
+    return;
+  }
+  if(m.ref==="ESP"){
+    el("rect",{x:m.x0,y:m.y0,width:w,height:h,rx:1,fill:"#23272e",stroke:"#000","stroke-width":.2},g);
+    el("rect",{x:m.x0+w/2-4,y:m.y0-1.2,width:8,height:5.2,rx:.6,fill:"#c3c9cf",stroke:"#7f868c","stroke-width":.15},g);
+    el("rect",{x:m.x0+5.2,y:m.y0+27.5,width:w-10.4,height:17.8,rx:.4,fill:"#c9ced3",stroke:"#8d959c","stroke-width":.15},g);
+    el("rect",{x:m.x0+5.2,y:m.y0+45.3,width:w-10.4,height:6.4,fill:"#1d3d2c"},g);
+    el("path",{d:`M ${m.x0+7} ${m.y0+50.5} h3 v-3.5 h2 v3.5 h2 v-3.5 h2 v3.5 h2 v-3.5 h2 v3.5`,fill:"none",stroke:"#d8b85a","stroke-width":.3},g);
+    const tx=el("text",{x:m.x0+w/2,y:m.y0+37.5,"text-anchor":"middle","font-size":2.2,"font-weight":600,fill:"#4a5057"},g); tx.textContent="ESP32";
+    const t2=el("text",{x:m.x0+w/2,y:m.y0+7.2,"text-anchor":"middle","font-size":1.6,fill:"#c9ced3"},g); t2.textContent="USB";
+  } else {
+    el("rect",{x:m.x0,y:m.y0,width:w,height:h,rx:1,fill:"#2a3f8f",stroke:"#14205a","stroke-width":.2},g);
+    el("rect",{x:m.x0+w/2-2.5,y:m.y0+5,width:5,height:3.2,fill:"#1f2124"},g);
+    const tx=el("text",{x:m.x0+w/2,y:m.y0+12.5,"text-anchor":"middle","font-size":1.8,"font-weight":600,fill:"#dfe5ff"},g); tx.textContent="ADS1115";
+  }
+}
+
+function bbox(r){
+  const p=partInfo(r);
+  if(D.modules[r]) return {x:p.x0,y:p.y0,w:p.x1-p.x0,h:p.y1-p.y0};
+  return {x:p.bx,y:p.by,w:p.bw,h:p.bh};
+}
+
+function render(){
+  const svg=document.getElementById("board"); svg.innerHTML="";
+  const B=D.board;
+  el("rect",{x:0,y:0,width:B.w,height:B.h,rx:1.2,fill:C.mask,stroke:C.maskEdge,"stroke-width":.4},svg);
+  for(const s of B.slots) el("rect",{x:s[0],y:s[1],width:s[2]-s[0],height:s[3]-s[1],rx:.6,fill:"#1c232b"},svg);
+  el("polyline",{points:B.iso.map(p=>p.join(",")).join(" "),fill:"none",stroke:C.silk,"stroke-width":.3,"stroke-dasharray":"1.5 1","stroke-opacity":.75},svg);
+  const it=el("text",{x:123,y:64.7,"text-anchor":"middle","font-size":1.9,"font-weight":600,fill:C.silk,"fill-opacity":.8},svg); it.textContent="ISOLATED · measurement side";
+  const lt=el("text",{x:75,y:58,"text-anchor":"middle","font-size":2.4,"font-weight":600,fill:C.silk,"fill-opacity":.35},svg); lt.textContent="ESP32-THC  Rev A";
+
+  const layers={ghost:el("g",{},svg), done:el("g",{},svg), now:el("g",{},svg), top:el("g",{},svg)};
+  const final=FINAL;
+  const order=Object.keys(D.parts).sort((a,b)=>(D.parts[a].type==="hole")-(D.parts[b].type==="hole"));
+  const state=r=> showAll? "done" : (stepOf[r]<cur? "done" : stepOf[r]===cur? "now" : "ghost");
+
+  for(const r of order){
+    const p=D.parts[r], st=state(r);
+    const g=el("g",{class:"part","data-ref":r},layers[st==="ghost"?"ghost":st==="done"?"done":"now"]);
+    if(p.type==="hole"){
+      el("circle",{cx:p.x,cy:p.y,r:2.9,fill:C.pad},g); el("circle",{cx:p.x,cy:p.y,r:1.6,fill:"#1c232b"},g);
+      if(st!=="ghost") body(g,p,r);
+      if(r==="H5"){ const t=el("text",{x:p.x,y:p.y-3.6,"text-anchor":"middle","font-size":1.6,"font-weight":600,fill:C.silk},g); t.textContent="Nylon"; }
+      continue;
+    }
+    drawPads(g,p);
+    if(st==="ghost"){
+      el("rect",{x:p.bx,y:p.by,width:p.bw,height:p.bh,rx:.4,fill:"none",stroke:C.silk,"stroke-opacity":.28,"stroke-width":.18,"stroke-dasharray":".8 .6"},g);
+      if((r==="J2"||r==="J3")){}
+      continue;
+    }
+    body(g,p,r);
+  }
+  // Modules
+  for(const r of ["ESP","ADS"]){
+    const m=D.modules[r], full= showAll || cur>=final;
+    const g=el("g",{class:"part","data-ref":r}, full?layers.now:layers.ghost);
+    drawModule(g,m,full);
+  }
+  // Frame, labels, pin 1 markers for the current step
+  const curRefs = showAll? [] : D.steps[cur].refs.filter(r=>D.parts[r]||D.modules[r]).concat(D.steps[cur].focus||[]);
+  for(const r of curRefs){
+    const b=bbox(r);
+    if(r==="ESP"||r==="ADS"){ el("rect",{x:b.x-.6,y:b.y-.6,width:b.w+1.2,height:b.h+1.2,rx:1,fill:"none",stroke:C.hi,"stroke-width":.45},layers.top); continue; }
+    el("rect",{x:b.x-.3,y:b.y-.3,width:b.w+.6,height:b.h+.6,rx:.7,fill:"none",stroke:C.hi,"stroke-width":.4},layers.top);
+  }
+  for(const r of curRefs){
+    const p=D.parts[r]; if(!p) continue;
+    const mk={elko:"+",diode:"K",led:"K",dip:"1",to92:"1",dcdc:"1",soic:"1",idc:"1",term:"1"}[p.type];
+    if(mk){ const q=p.pads[0]; const off= p.type==="soic"? {x:(q.x>p.x?2.2:-2.2),y:0} : {x:0,y:0}; marker(layers.top,q.x+off.x,q.y+off.y,mk); }
+  }
+  const labelRefs = !showLabels? [] : showAll? Object.keys(D.parts).filter(r=>D.parts[r].type!=="hole") : curRefs.filter(r=>D.parts[r]);
+  for(const r of labelRefs){
+    const b=bbox(r), p=D.parts[r];
+    let x=b.x+b.w/2, y=b.y+b.h/2+.6;
+    if(p.type==="term"){ x=b.x+b.w/2; y=b.y-0.9; if(y<1.5) y=b.y+b.h+2.2; }
+    if(p.type==="sock"){ y=b.y-0.9; if(y<1.5) y=b.y+b.h+2; }
+    if(p.type==="dcdc"){ y=b.y+b.h/2-0.6; }
+    const t=el("text",{x,y,"text-anchor":"middle","font-size":showAll?1.5:1.9,"font-weight":700,fill:"#ffffff",stroke:"#000","stroke-width":.35,"paint-order":"stroke","pointer-events":"none"},layers.top);
+    t.textContent=r;
+  }
+  if(selRef){
+    const b=bbox(selRef);
+    el("rect",{class:"selring",x:b.x-.9,y:b.y-.9,width:b.w+1.8,height:b.h+1.8,rx:1,fill:"none",stroke:"#ffffff","stroke-width":.6},layers.top);
+  }
+  svg.querySelectorAll(".part").forEach(g=>g.addEventListener("click",()=>select(g.dataset.ref,true)));
+}
+
+// ---------------------------------------------------------------- List
+function bandChip(b){
+  const s=b.map((c,i)=>`<rect x="${[7,10.5,14,17.5,25][i]}" y="1" width="2.3" height="10" fill="${RC[c]}"/>`).join("");
+  return `<svg width="57" height="18" viewBox="0 0 38 12" aria-hidden="true" style="flex:none"><line x1="0" y1="6" x2="38" y2="6" stroke="#9aa0a6" stroke-width="1.2"/><rect x="5" y="1" width="28" height="10" rx="4" fill="#86b6dc"/>${s}</svg>`;
+}
+function bandNames(b){ return b.join(" · "); }
+
+function wiringSVG(){
+  const SIG=["+3V3","GND","SDA","SCL","ENC_A","ENC_B","ENC_SW","GND","+3V3","GND"];
+  const NAME=["brown","red","orange","yellow","green","blue","violet","grey","white","black"];
+  const COL=["#8b5a2b","#d4362f","#f08a1c","#f2d02b","#2e9e4f","#2f6fd6","#8a4fc6","#9aa0a6","#ffffff","#151515"];
+  const wy=n=>46+(n-1)*27;
+  const oled=[["GND",2],["VDD",1],["SCL",4],["SDA",3]], enc=[["GND",8],["+",9],["SW",7],["DT",6],["CLK",5]];
+  const oy=i=>66+i*24, ey=i=>200+i*24;
+  const L0=232, L1=296, BX=404, BW=160;
+  const wire=(d,n)=>`<path d="${d}" fill="none" stroke="var(--wire-edge)" stroke-width="6" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${COL[n-1]}" stroke-width="4" stroke-linecap="round"/>`;
+  let s=`<figure class="wire"><div class="wscroll"><svg viewBox="0 0 568 330" role="img" aria-label="Wiring J5 to OLED and KY-040">`;
+  s+=`<text x="4" y="20" class="wt">J5 from above</text>`;
+  s+=`<rect x="24" y="34" width="70" height="150" rx="5" fill="var(--sw-shroud)" stroke="var(--fg)" stroke-width="1"/>`;
+  s+=`<rect x="36" y="44" width="50" height="130" rx="2" fill="var(--sw-cavity)"/>`;
+  s+=`<rect x="20" y="94" width="18" height="30" fill="var(--surface)" stroke="var(--fg)" stroke-width="1"/>`;
+  s+=`<text x="0" y="140" class="ws">Key slot</text>`;
+  for(let r=0;r<5;r++){ for(let c=0;c<2;c++){ const n=r*2+c+1, x=c?74:48, y=59+r*25;
+    s+= n===1? `<rect x="${x-8}" y="${y-8}" width="16" height="16" rx="2" fill="#d8b85a"/>` : `<circle cx="${x}" cy="${y}" r="8" fill="#d8b85a"/>`;
+    s+=`<text x="${x}" y="${y+4}" text-anchor="middle" class="wn">${n}</text>`; } }
+  s+=`<text x="4" y="206" class="ws">Pin 1 = square</text>`;
+  s+=`<text x="4" y="222" class="ws">(top left)</text>`;
+  s+=`<text x="4" y="246" class="ws">Wire n = pin n</text>`;
+  s+=`<text x="112" y="20" class="wt">Ribbon cable</text>`;
+  for(let n=1;n<=10;n++){ const y=wy(n);
+    s+=`<text x="112" y="${y+4}" class="wn2">${n}</text><text x="130" y="${y+4}" class="wc">${NAME[n-1]}</text><text x="184" y="${y+4}" class="ws">${SIG[n-1]}</text>`;
+    s+=wire(`M ${L0} ${y} L ${n===10?L0+34:L1} ${y}`,n);
+  }
+  s+=`<text x="${L0+44}" y="${wy(10)+4}" class="ws">cut off</text>`;
+  const box=(y0,h,title,sub)=>`<rect x="${BX}" y="${y0}" width="${BW}" height="${h}" rx="6" fill="var(--sw-mod)" stroke="var(--fg)" stroke-width="1"/><text x="${BX+100}" y="${y0+h/2-2}" text-anchor="middle" class="wt">${title}</text><text x="${BX+100}" y="${y0+h/2+15}" text-anchor="middle" class="ws">${sub}</text>`;
+  s+=box(46,112,"OLED 2.42″","SSD1309 · I2C");
+  s+=box(180,136,"KY-040","Rotary encoder");
+  const link=(n,y,label)=>{ const y0=wy(n);
+    return wire(`M ${L1} ${y0} C ${L1+58} ${y0}, ${BX-58} ${y}, ${BX} ${y}`,n)+`<circle cx="${BX}" cy="${y}" r="5" fill="#d8b85a" stroke="var(--fg)" stroke-width=".8"/><text x="${BX+12}" y="${y+4}" class="wp">${label}</text>`; };
+  oled.forEach(([l,n],i)=>s+=link(n,oy(i),l));
+  enc.forEach(([l,n],i)=>s+=link(n,ey(i),l));
+  s+=`</svg></div><figcaption>Wire colours as on the rainbow ribbon cable (same colour code as resistors: 1 brown … 9 white, 10 black). <b>The colours say nothing about plus and minus:</b> red is GND, plus is brown and white. The pin names are printed on the modules; the pin order on each module is drawn here from top to bottom.</figcaption></figure>`;
+  return s;
+}
+
+function renderSteps(){
+  const nav=document.getElementById("steps"); nav.innerHTML="";
+  D.steps.forEach((s,i)=>{
+    const bt=document.createElement("button"); bt.type="button"; bt.textContent=i+1; bt.title=s.title; bt.setAttribute("aria-label",`Step ${i+1}: ${s.title}`);
+    if(i===cur) bt.setAttribute("aria-current","step");
+    if(s.refs.every(r=>done[r])) bt.classList.add("done");
+    bt.addEventListener("click",()=>go(i)); nav.appendChild(bt);
+  });
+  const s=D.steps[cur], card=document.getElementById("stepcard");
+  let h=`<div class="eyebrow">Step ${cur+1} of ${D.steps.length}</div><h2>${esc(s.title)}</h2><ul class="tips">${s.tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
+  if(s.id==="res"){
+    h+=`<div class="tbl"><table><thead><tr><th>Value</th><th>Qty</th><th>Bands (5 · metal film 1 %)</th><th>Positions</th></tr></thead><tbody>`+
+      D.rtable.map(g=>`<tr><td><b>${esc(g.ohm)}</b></td><td>${g.refs.length}</td><td>${bandChip(g.b5)}<div class="names">${esc(bandNames(g.b5))}</div></td><td class="refs">${g.refs.join(" ")}</td></tr>`).join("")+
+      `</tbody></table></div>`;
+  }
+  if(s.id==="ui") h+=wiringSVG();
+  h+=`<div class="rows">`+s.refs.map(r=>{
+    const p=partInfo(r);
+    let rb="";
+    if(p.type==="res") rb=`<div class="rb">${bandChip(p.b5)}<span>${esc(bandNames(p.b5))}</span><span>4 bands: ${esc(bandNames(p.b4))}</span></div>`;
+    const val = p.type==="res"? p.ohm : p.val;
+    return `<div class="row${done[r]?" checked":""}${selRef===r?" cur":""}" data-ref="${r}" tabindex="0">
+      <input type="checkbox" ${done[r]?"checked":""} aria-label="${r} done">
+      <span class="ref">${r}</span><span class="val">${esc(val)}</span>${rb}<span class="hint">${esc(p.hint)}</span></div>`;
+  }).join("")+`</div>`;
+  h+=`<div class="nav"><button type="button" id="prev" ${cur===0?"disabled":""}>← Back</button><button type="button" id="next" ${cur===D.steps.length-1?"disabled":""}>Next →</button></div>`;
+  if(cur===D.steps.length-1) h+=`<p class="note">The ticks are saved in this browser only.</p>`;
+  card.innerHTML=h;
+  card.querySelectorAll(".row").forEach(row=>{
+    const r=row.dataset.ref, cb=row.querySelector("input");
+    cb.addEventListener("click",e=>{ e.stopPropagation(); done[r]=cb.checked; if(!cb.checked) delete done[r]; save(); row.classList.toggle("checked",cb.checked); renderSteps(); updateProgress(); });
+    row.addEventListener("click",()=>select(r,false));
+    row.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); select(r,false);} });
+  });
+  document.getElementById("prev").onclick=()=>go(cur-1);
+  document.getElementById("next").onclick=()=>go(cur+1);
+}
+
+function select(r,fromBoard){
+  selRef=r;
+  if(fromBoard && stepOf[r]!==undefined && stepOf[r]!==cur && !showAll){ cur=stepOf[r]; saveStep(); }
+  render(); renderSteps(); showSel();
+  if(fromBoard){ const row=document.querySelector(`.row[data-ref="${r}"]`); if(row) row.scrollIntoView({block:"nearest"}); }
+}
+function showSel(){
+  const box=document.getElementById("selbox");
+  if(!selRef){ box.innerHTML=`<span class="sv">Tap a part to see its value and orientation.</span>`; return; }
+  const p=partInfo(selRef), val=p.type==="res"?p.ohm:p.val;
+  box.innerHTML=`<b>${selRef}</b> · ${esc(val)} <span class="sv">· step ${stepOf[selRef]+1}</span>${p.type==="res"?`<div style="margin-top:4px">${bandChip(p.b5)} <span class="sv">${esc(bandNames(p.b5))}</span></div>`:""}<div class="sv" style="margin-top:4px">${esc(p.hint)}</div>`;
+}
+function go(i){ if(i<0||i>=D.steps.length) return; cur=i; selRef=null; saveStep(); render(); renderSteps(); showSel(); }
+function save(){ try{ localStorage.setItem("thc-best-done",JSON.stringify(done)); }catch(e){} }
+function saveStep(){ try{ localStorage.setItem("thc-best-step",String(cur)); }catch(e){} }
+function updateProgress(){
+  const n=allRefs.length, k=allRefs.filter(r=>done[r]).length;
+  document.getElementById("progtxt").textContent=`${k} of ${n} done`;
+
+  document.getElementById("progbar").style.width=(100*k/n)+"%";
+}
+document.getElementById("showall").addEventListener("change",e=>{ showAll=e.target.checked; render(); });
+document.getElementById("labels").addEventListener("change",e=>{ showLabels=e.target.checked; render(); });
+render(); renderSteps(); showSel(); updateProgress();
+</script>

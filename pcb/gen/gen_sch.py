@@ -1,4 +1,4 @@
-"""Erzeugt pcb/THC.kicad_sch aus design.py (Label-basierter Schaltplan)."""
+"""Generates pcb/THC.kicad_sch from design.py (label-based schematic)."""
 import copy
 import math
 import os
@@ -12,7 +12,7 @@ import design  # noqa: E402
 
 KICAD = os.environ.get("KICAD_DIR") or next(
     (d for d in (os.path.expandvars("%LOCALAPPDATA%/Programs/KiCad/10.0"), "C:/Program Files/KiCad/10.0")
-     if os.path.isdir(d)), "C:/Program Files/KiCad/10.0")  # KiCad-10-Installation; sonst KICAD_DIR setzen
+     if os.path.isdir(d)), "C:/Program Files/KiCad/10.0")  # KiCad 10 installation; otherwise set KICAD_DIR
 SYMDIR = KICAD + "/share/kicad/symbols/"
 OUT = os.path.join(os.path.dirname(__file__), "..", "THC.kicad_sch")
 NS = uuid.UUID("6f1c1b8e-3c55-4a43-9b52-7f3f0b7a7a10")
@@ -41,7 +41,7 @@ def lib(libname):
 
 
 def flatten(libname, name):
-    """Symbol mit aufgelöstem extends, Name 'lib:name', Untersymbole umbenannt."""
+    """Symbol with resolved extends, name 'lib:name', sub-symbols renamed."""
     syms = lib(libname)
     s = syms[name]
     ext = find1(s, "extends")
@@ -62,7 +62,7 @@ def flatten(libname, name):
             out.append(sub)
         else:
             out.append(copy.deepcopy(item))
-    # weitere Eigenschaften des abgeleiteten Symbols anhängen
+    # append further properties of the derived symbol
     idx = max(i for i, x in enumerate(out) if isinstance(x, list) and x and x[0] == "property")
     for p in derived_props.values():
         idx += 1
@@ -71,7 +71,7 @@ def flatten(libname, name):
 
 
 def sym_units(flat):
-    """{unit: [(num, name, x, y, angle, length, hidden)]} + Grafik-Bounding-Box je Unit."""
+    """{unit: [(num, name, x, y, angle, length, hidden)]} + graphics bounding box per unit."""
     name = flat[1].split(":", 1)[1]
     pins, gfx = {}, {}
     for sub in find(flat, "symbol"):
@@ -152,7 +152,7 @@ def main():
     lib_symbols = {}
     body = []
     parts = list(design.PARTS)
-    # PWR_FLAGs als Pseudo-Bauteile
+    # PWR_FLAGs as pseudo parts
     for i, net in enumerate(design.PWR_FLAGS):
         parts.append(dict(ref="#FLG%02d" % (i + 1), sym="power:PWR_FLAG", val="PWR_FLAG", fp="",
                           pins={1: net}, grp="Versorgung", note=None))
@@ -162,7 +162,7 @@ def main():
         if p["grp"] not in groups:
             groups.append(p["grp"])
 
-    # --- Layout: Gruppen als Spalten-Blöcke auf A2
+    # --- layout: groups as column blocks on A2
     PAGE_W, PAGE_H = 594.0, 420.0
     x0, y0 = 20.0, 36.0
     cx, cy = x0, y0
@@ -173,7 +173,7 @@ def main():
     group_boxes = []
     for g in groups:
         members = [p for p in parts if p["grp"] == g]
-        # Gruppe als eigener Block: Breite schätzen
+        # group as its own block: estimate the width
         items = []
         for p in members:
             libname, name = p["sym"].split(":")
@@ -186,7 +186,7 @@ def main():
                 for pn in pl:
                     pin_unit[pn[0]] = u
             used = sorted({pin_unit.get(str(k), 1) for k in p["pins"]} | ({1} if not p["pins"] else set()))
-            # Power-Unit (z. B. 74HC14 Unit 7) immer mitnehmen, wenn vorhanden
+            # always include the power unit (e.g. 74HC14 unit 7) if there is one
             for u in units:
                 if u not in used:
                     used.append(u)
@@ -194,13 +194,13 @@ def main():
                 pl, pts = units[u]
                 xs = [q[0] for q in pts] or [0]
                 ys = [-q[1] for q in pts] or [0]
-                # Platz für Labels
+                # room for labels
                 lab = max([len(p["pins"].get(int(q[0]) if q[0].isdigit() else q[0]) or "") for q in pl] + [0])
                 pad = STUB + lab * 1.1 + 4
                 w = (max(xs) - min(xs)) + 2 * pad
                 h = (max(ys) - min(ys)) + 12
                 items.append((p, u, w, h, min(xs) - pad, min(ys) - 6))
-        # Block-Layout: Items in Zeilen innerhalb Blockbreite
+        # block layout: items in rows within the block width
         span = 2 if g == "Messseite" else 1
         block_w = max((MAXW - 3 * 10) / 4.0 * span + 10 * (span - 1), max(i[2] for i in items) + 4)
         bx, by, bh = 0.0, 8.0, 0.0
@@ -222,7 +222,7 @@ def main():
         cx += block_w + 10
         row_h = max(row_h, blk_h)
 
-    # --- Symbole ausgeben
+    # --- write the symbols
     for p, u, X, Y in placed:
         flat = lib_symbols[p["sym"]]
         pl, _ = sym_units(flat)[u]
@@ -250,14 +250,14 @@ def main():
                     [Sym("path"), "/" + ROOT_UUID, [Sym("reference"), ref_txt], [Sym("unit"), u]]]])
         body.append(sym)
 
-        # Pins verdrahten
+        # wire the pins
         for num, pname, px, py, ang, ln, hidden in pl:
             key = int(num) if num.isdigit() else num
             ex, ey = X + px, Y - py
             ox, oy = -math.cos(math.radians(ang)), math.sin(math.radians(ang))
             ox, oy = round(ox), round(oy)
             if key not in p["pins"] and not p["pins"] == {}:
-                raise SystemExit("Pin %s von %s nicht in design.py belegt" % (num, p["ref"]))
+                raise SystemExit("Pin %s of %s not assigned in design.py" % (num, p["ref"]))
             net = p["pins"].get(key)
             if net is None:
                 if p["pins"]:
@@ -268,7 +268,7 @@ def main():
             la = {(-1, 0): 180, (1, 0): 0, (0, -1): 90, (0, 1): 270}[(ox, oy)]
             body.append(label(net, sx, sy, la))
 
-    # --- Gruppentitel
+    # --- group titles
     for g, gx, gy, gw, gh in group_boxes:
         body.append(text(g, gx, gy + 4, size=2.5, bold=True))
 
@@ -290,10 +290,10 @@ def main():
                               [Sym("embedded_fonts"), Sym("no")]]
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write(dump(doc) + "\n")
-    print("Schaltplan geschrieben:", os.path.abspath(OUT), "Symbole:", len(placed))
+    print("Schematic written:", os.path.abspath(OUT), "symbols:", len(placed))
 
 
 if __name__ == "__main__":
-    # Verdrahteter Schaltplan (Funktionsblöcke mit Leitungen); main() ist das alte Label-Layout
+    # wired schematic (function blocks with wires); main() is the old label layout
     import layout_sch
     layout_sch.build()
